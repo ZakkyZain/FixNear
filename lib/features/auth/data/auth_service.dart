@@ -1,0 +1,255 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:flutter/foundation.dart' show ValueNotifier;
+import 'package:http/http.dart' as http;
+
+import '../../../core/config/app_config.dart';
+
+class AuthUser {
+  const AuthUser({
+    required this.id,
+    required this.role,
+    required this.name,
+    required this.email,
+    required this.whatsapp,
+    required this.status,
+    this.photoUrl,
+  });
+
+  factory AuthUser.fromJson(Map<String, dynamic> j) => AuthUser(
+        id: j['id'] as int,
+        role: j['role'] as String,
+        name: j['name'] as String,
+        email: j['email'] as String,
+        whatsapp: j['whatsapp'] as String,
+        status: j['status'] as String,
+        photoUrl: j['photo_url'] as String?,
+      );
+
+  final int id;
+  final String role;
+  final String name;
+  final String email;
+  final String whatsapp;
+  final String status;
+  final String? photoUrl;
+
+  bool get isTechnician => role == 'technician';
+}
+
+class TechnicianProfile {
+  const TechnicianProfile({
+    required this.businessName,
+    required this.category,
+    required this.description,
+    required this.rateFrom,
+    required this.address,
+    required this.area,
+  });
+
+  factory TechnicianProfile.fromJson(Map<String, dynamic> j) => TechnicianProfile(
+        businessName: j['business_name'] as String,
+        category: j['category'] as String,
+        description: j['description'] as String,
+        rateFrom: j['rate_from'] as int,
+        address: j['address'] as String,
+        area: j['area'] as String,
+      );
+
+  final String businessName;
+  final String category;
+  final String description;
+  final int rateFrom;
+  final String address;
+  final String area;
+}
+
+/// Galat dari server atau jaringan, dengan pesan yang siap ditampilkan.
+class AuthException implements Exception {
+  const AuthException(this.message, [this.errors = const {}]);
+
+  final String message;
+
+  /// Pesan per field dari validasi server, misalnya {'email': 'Email sudah terdaftar'}.
+  final Map<String, String> errors;
+
+  @override
+  String toString() => message;
+}
+
+/// Sesi login yang aktif. Disimpan di memori, hilang saat app ditutup.
+/// Notifier dipakai supaya layar yang menampilkan nama/foto ikut berubah setelah edit profil.
+class AuthSession {
+  static final userNotifier = ValueNotifier<AuthUser?>(null);
+  static final technicianNotifier = ValueNotifier<TechnicianProfile?>(null);
+  static String? token;
+
+  static AuthUser? get user => userNotifier.value;
+  static set user(AuthUser? value) => userNotifier.value = value;
+
+  static TechnicianProfile? get technician => technicianNotifier.value;
+}
+
+class AuthService {
+  static Future<AuthUser> login(String email, String password) async {
+    final data = await _send('POST', '/login', body: {'email': email, 'password': password});
+    return _startSessionWithProfile(data);
+  }
+
+  static Future<AuthUser> registerCustomer({
+    required String name,
+    required String email,
+    required String whatsapp,
+    required String password,
+  }) async {
+    final data = await _send('POST', '/register/customer', body: {
+      'name': name,
+      'email': email,
+      'whatsapp': whatsapp,
+      'password': password,
+    });
+    return _startSession(data);
+  }
+
+  static Future<AuthUser> registerTechnician({
+    required String name,
+    required String email,
+    required String whatsapp,
+    required String password,
+    required String businessName,
+    required String category,
+    required String description,
+    required String rateFrom,
+    required String address,
+    required String area,
+    required double latitude,
+    required double longitude,
+  }) async {
+    final data = await _send('POST', '/register/technician', body: {
+      'name': name,
+      'email': email,
+      'whatsapp': whatsapp,
+      'password': password,
+      'business_name': businessName,
+      'category': category,
+      'description': description,
+      'rate_from': rateFrom,
+      'address': address,
+      'area': area,
+      'latitude': latitude,
+      'longitude': longitude,
+    });
+    return _startSessionWithProfile(data);
+  }
+
+  /// Ambil data terbaru user yang login (dan profil usaha untuk teknisi).
+  static Future<AuthUser> fetchMe() async {
+    return _applyMe(await _send('GET', '/me', auth: true));
+  }
+
+  /// Ubah profil. Kolom usaha (businessName dst.) hanya dikirim untuk teknisi.
+  static Future<AuthUser> updateProfile({
+    required String name,
+    required String whatsapp,
+    String? businessName,
+    String? category,
+    String? description,
+    String? rateFrom,
+    String? address,
+    String? area,
+  }) async {
+    final data = await _send('PUT', '/me', auth: true, body: {
+      'name': name,
+      'whatsapp': whatsapp,
+      if (businessName != null) 'business_name': businessName,
+      if (category != null) 'category': category,
+      if (description != null) 'description': description,
+      if (rateFrom != null) 'rate_from': rateFrom,
+      if (address != null) 'address': address,
+      if (area != null) 'area': area,
+    });
+    return _applyMe(data);
+  }
+
+  /// Unggah foto profil (JPG/PNG/WebP, maksimal 2 MB).
+  static Future<AuthUser> uploadPhoto(Uint8List bytes, String filename) async {
+    final data = await _send('POST', '/me/photo', auth: true, photo: bytes, photoName: filename);
+    return _applyMe(data);
+  }
+
+  /// Mulai sesi; untuk teknisi, profil usaha ikut dimuat karena dipakai di halaman akun.
+  /// Gagal memuatnya tidak menghalangi masuk (dimuat ulang saat halaman edit profil dibuka).
+  static Future<AuthUser> _startSessionWithProfile(Map<String, dynamic> data) async {
+    final user = _startSession(data);
+    if (user.isTechnician) {
+      try {
+        await fetchMe();
+      } on AuthException {
+        // diabaikan
+      }
+    }
+    return user;
+  }
+
+  static AuthUser _startSession(Map<String, dynamic> data) {
+    AuthSession.technicianNotifier.value = null;
+    final user = AuthUser.fromJson(data['user'] as Map<String, dynamic>);
+    AuthSession.user = user;
+    AuthSession.token = data['token'] as String;
+    return user;
+  }
+
+  static AuthUser _applyMe(Map<String, dynamic> data) {
+    final user = AuthUser.fromJson(data['user'] as Map<String, dynamic>);
+    AuthSession.user = user;
+    final tech = data['technician'];
+    if (tech is Map<String, dynamic>) {
+      AuthSession.technicianNotifier.value = TechnicianProfile.fromJson(tech);
+    }
+    return user;
+  }
+
+  static Future<Map<String, dynamic>> _send(
+    String method,
+    String path, {
+    Map<String, dynamic>? body,
+    bool auth = false,
+    Uint8List? photo,
+    String? photoName,
+  }) async {
+    final http.Response res;
+    try {
+      final uri = Uri.parse('${AppConfig.apiBaseUrl}$path');
+      final http.BaseRequest req;
+      if (photo != null) {
+        req = http.MultipartRequest(method, uri)
+          ..files.add(http.MultipartFile.fromBytes('photo', photo, filename: photoName ?? 'foto'));
+      } else {
+        req = http.Request(method, uri)
+          ..headers['Content-Type'] = 'application/json'
+          ..body = jsonEncode(body ?? const {});
+      }
+      if (auth) req.headers['Authorization'] = 'Bearer ${AuthSession.token}';
+      final streamed = await req.send().timeout(Duration(seconds: photo != null ? 30 : 10));
+      res = await http.Response.fromStream(streamed);
+    } catch (_) {
+      throw const AuthException('Tidak dapat terhubung ke server. Pastikan backend sudah menyala.');
+    }
+
+    final Map<String, dynamic> data;
+    try {
+      data = jsonDecode(res.body) as Map<String, dynamic>;
+    } catch (_) {
+      throw AuthException('Respons server tidak valid (HTTP ${res.statusCode})');
+    }
+
+    if (res.statusCode >= 200 && res.statusCode < 300) return data;
+
+    final raw = data['errors'];
+    throw AuthException(
+      data['message'] as String? ?? 'Terjadi kesalahan',
+      raw is Map ? raw.map((k, v) => MapEntry('$k', '$v')) : const {},
+    );
+  }
+}

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/app_widgets.dart';
 import '../../../home/presentation/pages/main_shell.dart';
+import '../../data/auth_service.dart';
 import 'account_fields.dart';
 import 'auth_footer.dart';
 
@@ -22,6 +23,7 @@ class _RegisterCustomerPageState extends State<RegisterCustomerPage> {
   final _confirm = TextEditingController();
   bool _agree = false;
   bool _agreeError = false;
+  bool _loading = false;
 
   @override
   void dispose() {
@@ -31,14 +33,28 @@ class _RegisterCustomerPageState extends State<RegisterCustomerPage> {
     super.dispose();
   }
 
-  void _submit() {
+  Future<void> _submit() async {
     final valid = _form.currentState?.validate() ?? false;
     setState(() => _agreeError = !_agree);
     if (!valid || !_agree) return;
-    Navigator.of(context).pushAndRemoveUntil(
-      MaterialPageRoute(builder: (_) => const MainShell()),
-      (route) => false,
-    );
+    setState(() => _loading = true);
+    try {
+      await AuthService.registerCustomer(
+        name: _name.text.trim(),
+        email: _email.text.trim(),
+        whatsapp: _wa.text.trim(),
+        password: _password.text,
+      );
+      if (!mounted) return;
+      Navigator.of(context).pushAndRemoveUntil(
+        MaterialPageRoute(builder: (_) => const MainShell()),
+        (route) => false,
+      );
+    } on AuthException catch (e) {
+      if (!mounted) return;
+      setState(() => _loading = false);
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+    }
   }
 
   @override
@@ -120,7 +136,7 @@ class _RegisterCustomerPageState extends State<RegisterCustomerPage> {
                         child: Text('Centang persetujuan untuk melanjutkan', style: AppText.body(12, color: AppColors.danger)),
                       ),
                     const SizedBox(height: 8),
-                    PrimaryButton(label: 'Daftar', onPressed: _submit),
+                    PrimaryButton(label: _loading ? 'Memproses…' : 'Daftar', onPressed: _loading ? null : _submit),
                     const Spacer(),
                     const LoginFooter(),
                   ],

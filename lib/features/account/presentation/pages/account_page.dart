@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../../../../shared/widgets/user_avatar.dart';
+import '../../../auth/data/auth_service.dart';
+import 'edit_profile_page.dart';
 import '../../../../shared/widgets/app_widgets.dart';
 
 class AccountPage extends StatelessWidget {
@@ -17,24 +20,28 @@ class AccountPage extends StatelessWidget {
         children: [
           Text('Akun', style: AppText.display(28, height: 1.1, spacing: -0.6)),
           const SizedBox(height: 20),
-          Row(
+          ValueListenableBuilder<AuthUser?>(
+            valueListenable: AuthSession.userNotifier,
+            builder: (context, user, _) => Row(
             children: [
-              const ImageSlot(width: 64, height: 64),
+              UserAvatar(size: 64, url: user?.photoUrl),
               const SizedBox(width: 14),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Rina', style: AppText.display(20, weight: FontWeight.w700, spacing: -0.2)),
+                    Text(user?.name ?? 'Pengguna', style: AppText.display(20, weight: FontWeight.w700, spacing: -0.2)),
                     const SizedBox(height: 2),
-                    Text('0812-XXXX-XXXX', style: AppText.body(12, color: AppColors.mute)),
-                    Text('rina@contoh.com', style: AppText.body(12, color: AppColors.mute)),
+                    Text(user == null ? '' : '+${user.whatsapp}', style: AppText.body(12, color: AppColors.mute)),
+                    Text(user?.email ?? '', style: AppText.body(12, color: AppColors.mute)),
                   ],
                 ),
               ),
               const SizedBox(width: 8),
               TextButton(
-                onPressed: () {},
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const EditProfilePage()),
+                ),
                 style: TextButton.styleFrom(
                   foregroundColor: AppColors.tealDark,
                   minimumSize: const Size(44, 44),
@@ -43,6 +50,7 @@ class AccountPage extends StatelessWidget {
                 child: const Text('Ubah', style: TextStyle(decoration: TextDecoration.underline)),
               ),
             ],
+            ),
           ),
           const SizedBox(height: 20),
           DarkCallout(

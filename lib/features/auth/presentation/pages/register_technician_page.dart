@@ -7,6 +7,8 @@ import '../../../../shared/widgets/map_preview.dart';
 import '../../../tracking/data/location_service.dart';
 import '../../../tracking/domain/models/place.dart';
 import '../../../tracking/presentation/pages/location_picker_page.dart';
+import '../../../technician/presentation/pages/technician_shell.dart';
+import '../../data/auth_service.dart';
 import 'account_fields.dart';
 import 'auth_footer.dart';
 
@@ -46,6 +48,7 @@ class _RegisterTechnicianPageState extends State<RegisterTechnicianPage> {
   int _step = 0;
   PickedPlace? _picked;
   bool _locating = false;
+  bool _loading = false;
 
   @override
   void dispose() {
@@ -82,22 +85,38 @@ class _RegisterTechnicianPageState extends State<RegisterTechnicianPage> {
   }
 
   Future<void> _finish() async {
-    await showDialog<void>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: Colors.white,
-        title: Text('Pendaftaran terkirim', style: AppText.display(20, weight: FontWeight.w700)),
-        content: Text(
-          'Tim FixNear akan memverifikasi data anda sebelum akun teknisi aktif.',
-          style: AppText.body(14, height: 1.45),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Mengerti')),
-        ],
-      ),
-    );
+    final place = _picked!;
+    setState(() => _loading = true);
+    try {
+      await AuthService.registerTechnician(
+        name: _name.text.trim(),
+        email: _email.text.trim(),
+        whatsapp: _wa.text.trim(),
+        password: _password.text,
+        businessName: _business.text.trim(),
+        category: _category!,
+        description: _description.text.trim(),
+        rateFrom: _rate.text.trim(),
+        address: _address.text.trim(),
+        area: _area.text.trim(),
+        latitude: place.position.latitude,
+        longitude: place.position.longitude,
+      );
+    } on AuthException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        // Galat data akun (misalnya email sudah terdaftar) dikoreksi di langkah pertama.
+        if (e.errors.keys.any(const {'name', 'email', 'whatsapp', 'password'}.contains)) _step = 0;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+      return;
+    }
     if (!mounted) return;
-    Navigator.of(context).popUntil((route) => route.isFirst);
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute(builder: (_) => const TechnicianShell()),
+      (route) => false,
+    );
   }
 
   void _apply(PickedPlace place) {
@@ -184,7 +203,12 @@ class _RegisterTechnicianPageState extends State<RegisterTechnicianPage> {
       children: [
         Expanded(child: OutlineAppButton(label: 'Kembali', onPressed: _back)),
         const SizedBox(width: 10),
-        Expanded(child: PrimaryButton(label: _step == 2 ? 'Daftar' : 'Lanjut', onPressed: _next)),
+        Expanded(
+          child: PrimaryButton(
+            label: _step == 2 ? (_loading ? 'Memproses…' : 'Daftar') : 'Lanjut',
+            onPressed: _loading ? null : _next,
+          ),
+        ),
       ],
     );
   }

@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/utils/format.dart';
 import '../../../../shared/widgets/app_widgets.dart';
+import '../../../../shared/widgets/user_avatar.dart';
+import '../../../account/presentation/pages/edit_profile_page.dart';
+import '../../../auth/data/auth_service.dart';
 
 class TechAccountPage extends StatelessWidget {
   const TechAccountPage({super.key, required this.onLogout});
@@ -17,31 +21,60 @@ class TechAccountPage extends StatelessWidget {
         children: [
           Text('Akun Teknisi', style: AppText.display(28, height: 1.1, spacing: -0.6)),
           const SizedBox(height: 20),
-          Row(
-            children: [
-              const ImageSlot(width: 64, height: 64),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Budi S.', style: AppText.display(20, weight: FontWeight.w700, spacing: -0.2)),
-                    const SizedBox(height: 2),
-                    Text('Spesialis Servis AC · Rating 4.9', style: AppText.body(12, color: AppColors.mute)),
-                  ],
-                ),
+          ValueListenableBuilder<AuthUser?>(
+            valueListenable: AuthSession.userNotifier,
+            builder: (context, user, _) => ValueListenableBuilder<TechnicianProfile?>(
+              valueListenable: AuthSession.technicianNotifier,
+              builder: (context, tech, _) => Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      UserAvatar(size: 64, url: user?.photoUrl),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(user?.name ?? 'Teknisi',
+                                style: AppText.display(20, weight: FontWeight.w700, spacing: -0.2)),
+                            const SizedBox(height: 2),
+                            if (tech != null)
+                              Text('${tech.businessName} · ${tech.category}',
+                                  style: AppText.body(12, color: AppColors.mute)),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      TextButton(
+                        onPressed: () => Navigator.of(context).push(
+                          MaterialPageRoute(builder: (_) => const EditProfilePage()),
+                        ),
+                        style: TextButton.styleFrom(
+                          foregroundColor: AppColors.tealDark,
+                          minimumSize: const Size(44, 44),
+                          textStyle: AppText.body(13, weight: FontWeight.w700),
+                        ),
+                        child: const Text('Ubah', style: TextStyle(decoration: TextDecoration.underline)),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 24),
+                  AppCard(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text('Area & layanan', style: AppText.body(14, weight: FontWeight.w700)),
+                        const SizedBox(height: 6),
+                        Text(
+                          tech == null ? '-' : '${tech.area} · Tarif mulai ${rupiah(tech.rateFrom)}',
+                          style: AppText.body(13, color: AppColors.mute),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
-            ],
-          ),
-          const SizedBox(height: 24),
-          AppCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text('Area & layanan', style: AppText.body(14, weight: FontWeight.w700)),
-                const SizedBox(height: 6),
-                Text('Surabaya Selatan · Tarif mulai Rp 65.000', style: AppText.body(13, color: AppColors.mute)),
-              ],
             ),
           ),
           const SizedBox(height: 28),

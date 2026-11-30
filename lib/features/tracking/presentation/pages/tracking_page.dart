@@ -41,6 +41,7 @@ class _TrackingPageState extends State<TrackingPage> {
   TrackingUpdate? _update;
   StreamSubscription<TrackingUpdate>? _sub;
   bool _follow = false;
+  LatLng? _start; // posisi awal teknisi, dipakai selama rute masih dimuat
 
   @override
   void initState() {
@@ -58,6 +59,7 @@ class _TrackingPageState extends State<TrackingPage> {
   Future<void> _load() async {
     final dest = widget.customer.position;
     final start = LatLng(dest.latitude + 0.011, dest.longitude - 0.009);
+    _start = start;
     final route = await DirectionsService.route(start, dest);
     if (!mounted) return;
     setState(() => _route = route);
@@ -107,9 +109,9 @@ class _TrackingPageState extends State<TrackingPage> {
         height: 44,
         child: const _MapDot(icon: Icons.home_rounded, color: AppColors.tealDark),
       ),
-      if (u != null)
+      if (u != null || _start != null)
         Marker(
-          point: u.position,
+          point: u?.position ?? _start!,
           width: 44,
           height: 44,
           child: const _MapDot(icon: Icons.two_wheeler_rounded, color: AppColors.orange, dark: true),

@@ -4,6 +4,7 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/app_widgets.dart';
 import '../../../home/presentation/pages/main_shell.dart';
 import '../../../technician/presentation/pages/technician_shell.dart';
+import '../../data/auth_service.dart';
 import 'account_fields.dart';
 import 'role_page.dart';
 
@@ -18,6 +19,7 @@ class _LoginPageState extends State<LoginPage> {
   final _form = GlobalKey<FormState>();
   final _email = TextEditingController();
   final _password = TextEditingController();
+  bool _loading = false;
 
   @override
   void dispose() {
@@ -26,14 +28,22 @@ class _LoginPageState extends State<LoginPage> {
     super.dispose();
   }
 
-  void _submit() {
+  Future<void> _submit() async {
     if (!(_form.currentState?.validate() ?? false)) return;
-    final isTechnician = _email.text.trim().toLowerCase().startsWith('teknisi');
-    Navigator.of(context).pushReplacement(
-      MaterialPageRoute(
-        builder: (_) => isTechnician ? const TechnicianShell() : const MainShell(),
-      ),
-    );
+    setState(() => _loading = true);
+    try {
+      final user = await AuthService.login(_email.text.trim(), _password.text);
+      if (!mounted) return;
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(
+          builder: (_) => user.isTechnician ? const TechnicianShell() : const MainShell(),
+        ),
+      );
+    } on AuthException catch (e) {
+      if (!mounted) return;
+      setState(() => _loading = false);
+      _notReady(e.message);
+    }
   }
 
   void _notReady(String message) {
@@ -124,7 +134,7 @@ class _LoginPageState extends State<LoginPage> {
                     ),
                   ),
                   const SizedBox(height: 4),
-                  PrimaryButton(label: 'Login', onPressed: _submit),
+                  PrimaryButton(label: _loading ? 'Memproses…' : 'Login', onPressed: _loading ? null : _submit),
                   const SizedBox(height: 20),
                   Row(
                     children: [

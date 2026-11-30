@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/format.dart';
 import '../../../../shared/widgets/app_widgets.dart';
+import '../../../auth/data/auth_service.dart';
 import '../../domain/models/job.dart';
 import '../widgets/job_card.dart';
 import 'tech_job_detail_page.dart';
@@ -48,7 +49,13 @@ class _TechHomePageState extends State<TechHomePage> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text('Mode Teknisi', style: AppText.body(12, color: AppColors.mute)),
-                        Text('Budi S.', style: AppText.display(24, height: 1.15, spacing: -0.4)),
+                        ValueListenableBuilder<AuthUser?>(
+                          valueListenable: AuthSession.userNotifier,
+                          builder: (context, user, _) => Text(
+                            user?.name ?? 'Teknisi',
+                            style: AppText.display(24, height: 1.15, spacing: -0.4),
+                          ),
+                        ),
                       ],
                     ),
                   ),
