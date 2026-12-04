@@ -23,7 +23,9 @@ class BookingSuccessPage extends StatelessWidget {
     final order = OrderStore.find(orderId);
     if (order == null) return const Scaffold(body: SizedBox.shrink());
     final tech = order.technician;
-    final live = order.status == OrderStatus.onTheWay;
+    final searching = order.status == OrderStatus.searching;
+    final found = order.asap && !searching && order.isActive;
+    final live = order.status == OrderStatus.onTheWay || order.status == OrderStatus.working;
 
     return PopScope(
       canPop: false,
@@ -47,7 +49,11 @@ class BookingSuccessPage extends StatelessWidget {
               Text('Pesanan berhasil!', textAlign: TextAlign.center, style: AppText.display(24, spacing: -0.5)),
               const SizedBox(height: 6),
               Text(
-                live ? '#${order.id} · teknisi sudah ditemukan' : '#${order.id} · menunggu hari kedatangan teknisi',
+                searching
+                    ? '#${order.id} · menunggu teknisi menerima pesanan'
+                    : found
+                        ? '#${order.id} · teknisi sudah ditemukan'
+                        : '#${order.id} · menunggu hari kedatangan teknisi',
                 textAlign: TextAlign.center,
                 style: AppText.body(13, color: AppColors.mute),
               ),
@@ -85,8 +91,8 @@ class BookingSuccessPage extends StatelessWidget {
                     ),
                     const Divider(height: 24, color: AppColors.line),
                     SummaryRow(
-                      label: live ? 'Perkiraan tiba' : 'Jadwal',
-                      value: live ? '${order.etaMinutes ?? 0} menit' : order.scheduleLabel,
+                      label: found && order.etaMinutes != null ? 'Perkiraan tiba' : 'Jadwal',
+                      value: found && order.etaMinutes != null ? '${order.etaMinutes} menit' : order.scheduleLabel,
                     ),
                   ],
                 ),

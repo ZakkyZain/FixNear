@@ -1,6 +1,27 @@
 import 'package:flutter/foundation.dart';
 
+import '../../../../core/api/api_client.dart';
+import '../../../../core/ui/messenger.dart';
+import '../../../../core/utils/geo.dart';
+
 enum JobStatus { incoming, accepted, onTheWay, working, done }
+
+JobStatus? _jobStatusFromApi(String s) {
+  switch (s) {
+    case 'searching':
+      return JobStatus.incoming;
+    case 'scheduled':
+      return JobStatus.accepted;
+    case 'on_the_way':
+      return JobStatus.onTheWay;
+    case 'working':
+      return JobStatus.working;
+    case 'done':
+      return JobStatus.done;
+    default:
+      return null; // dibatalkan
+  }
+}
 
 class TechJob {
   TechJob({
@@ -14,7 +35,30 @@ class TechJob {
     required this.fee,
     required this.status,
     this.notes = '',
+    this.photosCount = 0,
   });
+
+  /// Dari JSON backend (`/jobs`). Pesanan berstatus dibatalkan menghasilkan null.
+  static TechJob? fromJson(Map<String, dynamic> j) {
+    final status = _jobStatusFromApi(j['status'] as String);
+    if (status == null) return null;
+    final service = j['service'] as Map<String, dynamic>;
+    final addr = j['address'] as Map<String, dynamic>;
+    final landmark = (addr['landmark'] as String?) ?? '';
+    return TechJob(
+      id: j['code'] as String,
+      customerName: j['customer_name'] as String,
+      serviceName: service['name'] as String,
+      packageLabel: j['package'] as String,
+      scheduleLabel: j['schedule_label'] as String,
+      address: landmark.isEmpty ? addr['text'] as String : '${addr['text']} ($landmark)',
+      distance: formatDistance((((j['distance_km'] as num?) ?? 0) * 1000).round()),
+      fee: j['fee'] as int,
+      status: status,
+      notes: j['notes'] as String? ?? '',
+      photosCount: j['photos_count'] as int? ?? 0,
+    );
+  }
 
   final String id;
   final String customerName;
@@ -26,6 +70,7 @@ class TechJob {
   final int fee;
   JobStatus status;
   final String notes;
+  final int photosCount;
 
   String get statusLabel {
     switch (status) {
@@ -44,43 +89,7 @@ class TechJob {
 }
 
 class TechJobStore {
-  static final ValueNotifier<List<TechJob>> jobs = ValueNotifier<List<TechJob>>([
-    TechJob(
-      id: 'FN-0201',
-      customerName: 'Rina',
-      serviceName: 'Cuci AC Split',
-      packageLabel: 'Standar',
-      scheduleLabel: 'Hari ini, secepatnya',
-      address: 'Jl. Diponegoro No. 45, Wonokromo, Surabaya',
-      distance: '1,2 km',
-      fee: 65000,
-      status: JobStatus.incoming,
-      notes: 'AC ruang tamu kurang dingin',
-    ),
-    TechJob(
-      id: 'FN-0197',
-      customerName: 'Bagus',
-      serviceName: 'Cek & Perbaikan Listrik Rumah',
-      packageLabel: 'Menyeluruh',
-      scheduleLabel: 'Hari ini, 14.00',
-      address: 'Jl. Kayoon No. 18, Genteng, Surabaya',
-      distance: '2,4 km',
-      fee: 105000,
-      status: JobStatus.accepted,
-      notes: 'Stopkontak kamar belakang mati',
-    ),
-    TechJob(
-      id: 'FN-0190',
-      customerName: 'Siti',
-      serviceName: 'Cuci AC Split',
-      packageLabel: 'Standar',
-      scheduleLabel: 'Kemarin, 10.00',
-      address: 'Jl. Raya Darmo No. 72, Surabaya',
-      distance: '1,9 km',
-      fee: 65000,
-      status: JobStatus.done,
-    ),
-  ]);
+  static final ValueNotifier<List<TechJob>> jobs = ValueNotifier<List<TechJob>>([]);
 
   static TechJob? byId(String id) {
     for (final j in jobs.value) {
@@ -89,14 +98,74 @@ class TechJobStore {
     return null;
   }
 
-  static void setStatus(String id, JobStatus next) {
-    final j = byId(id);
-    if (j == null) return;
-    j.status = next;
-    jobs.value = [...jobs.value];
+  static void clear() {
+    jobs.value = [];
   }
 
-  static void decline(String id) {
-    jobs.value = jobs.value.where((j) => j.id != id).toList();
+  static List<TechJob> _parse(Map<String, dynamic> data) {
+    final out = <TechJob>[];
+    for (final j in data['jobs'] as List) {
+      final job = TechJob.fromJson(j as Map<String, dynamic>);
+      if (job != null) out.add(job);
+    }
+    return out;
+  }
+
+  /// Muat ulang job masuk, job berjalan, dan riwayat dari server.
+  static Future<void> refresh() async {
+    try {
+      final results = await Future.wait([
+        ApiClient.get('/jobs', query: {'scope': 'incoming'}),
+        ApiClient.get('/jobs', query: {'scope': 'active'}),
+        ApiClient.get('/jobs', query: {'scope': 'history'}),
+      ]);
+      jobs.value = [
+        for (final r in results) ..._parse(r),
+      ];
+    } on ApiException {
+      // diabaikan; dicoba lagi pada putaran berikutnya
+    }
+  }
+
+  /// Terima job (incoming -> accepted) atau maju ke status berikutnya.
+  static Future<void> setStatus(String id, JobStatus next) async {
+    try {
+      switch (next) {
+        case JobStatus.accepted:
+          await ApiClient.post('/jobs/$id/accept');
+        case JobStatus.onTheWay:
+          await ApiClient.post('/jobs/$id/status', body: {'status': 'on_the_way'});
+        case JobStatus.working:
+          await ApiClient.post('/jobs/$id/status', body: {'status': 'working'});
+        case JobStatus.done:
+          await ApiClient.post('/jobs/$id/status', body: {'status': 'done'});
+        case JobStatus.incoming:
+          return;
+      }
+    } on ApiException catch (e) {
+      showToast(e.message);
+    }
+    await refresh();
+  }
+
+  static Future<void> decline(String id) async {
+    try {
+      await ApiClient.post('/jobs/$id/decline');
+    } on ApiException catch (e) {
+      showToast(e.message);
+    }
+    await refresh();
+  }
+
+  /// Atur status online/offline. Mengembalikan nilai yang berlaku setelahnya.
+  static Future<bool> setOnline(bool online, {required bool current}) async {
+    try {
+      final data = await ApiClient.put('/me/online', body: {'online': online});
+      await refresh();
+      return data['online'] as bool? ?? online;
+    } on ApiException catch (e) {
+      showToast(e.message);
+      return current;
+    }
   }
 }

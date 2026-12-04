@@ -5,6 +5,9 @@ import '../../../../core/utils/schedule.dart';
 import '../../../../shared/widgets/app_widgets.dart';
 import '../../../../shared/widgets/order_widgets.dart';
 import '../../domain/models/order.dart';
+import '../../../../core/api/api_client.dart';
+import '../../../../core/ui/messenger.dart';
+import '../../data/order_api.dart';
 
 class ReschedulePage extends StatefulWidget {
   const ReschedulePage({super.key, required this.orderId});
@@ -19,17 +22,30 @@ class _ReschedulePageState extends State<ReschedulePage> {
   int _day = 1;
   int? _slot;
 
-  void _save(OrderRecord order) {
+  bool _busy = false;
+
+  Future<void> _save(OrderRecord order) async {
     final slot = _slot;
     if (slot == null) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Pilih jam kedatangan yang baru')));
+      showToast('Pilih jam kedatangan yang baru');
       return;
     }
-    order.scheduleLabel = scheduleText(_day, slot);
-    OrderStore.changed();
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Jadwal diubah. Menunggu persetujuan teknisi.')),
-    );
+    if (_busy) return;
+    setState(() => _busy = true);
+    final hm = scheduleSlots[slot].split('.');
+    final now = DateTime.now();
+    final day = DateTime(now.year, now.month, now.day).add(Duration(days: _day));
+    final when = DateTime(day.year, day.month, day.day, int.parse(hm[0]), int.parse(hm[1]));
+    try {
+      await OrderApi.reschedule(order.id, when);
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      showToast(e.message);
+      return;
+    }
+    if (!mounted) return;
+    showToast('Jadwal diubah.');
     Navigator.of(context).pop();
   }
 
@@ -43,7 +59,7 @@ class _ReschedulePageState extends State<ReschedulePage> {
           children: [
             Expanded(child: OutlineAppButton(label: 'Batal', onPressed: () => Navigator.of(context).pop())),
             const SizedBox(width: 10),
-            Expanded(flex: 2, child: PrimaryButton(label: 'Simpan perubahan', onPressed: () => _save(order))),
+            Expanded(flex: 2, child: PrimaryButton(label: _busy ? 'Memproses…' : 'Simpan perubahan', onPressed: _busy ? null : () => _save(order))),
           ],
         ),
       ),

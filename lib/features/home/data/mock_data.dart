@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/utils/format.dart';
+import 'catalog_store.dart';
+
 class CategoryItem {
   const CategoryItem(this.label, this.icon);
   final String label;
@@ -21,14 +24,40 @@ class Technician {
     required this.rating,
     required this.distance,
     required this.price,
+    this.photoUrl,
+    this.reviewsCount = 0,
+    this.rateFrom = 0,
   });
 
+  /// id pengguna teknisi di backend (dalam bentuk teks).
   final String id;
   final String name;
   final String skill;
   final String rating;
   final String distance;
   final String price;
+  final String? photoUrl;
+  final int reviewsCount;
+  final int rateFrom;
+
+  /// Dipakai sebagai pengganti teknisi pada pesanan yang belum diterima siapa pun.
+  static const waiting = Technician(
+    id: '',
+    name: 'Menunggu teknisi',
+    skill: 'terdekat',
+    rating: '–',
+    distance: '',
+    price: '',
+  );
+
+  bool get isWaiting => id.isEmpty;
+}
+
+/// "Budi Santoso" -> "Budi S." (privasi: nama belakang tidak ditampilkan penuh).
+String shortName(String full) {
+  final parts = full.trim().split(RegExp(r'\s+'));
+  if (parts.length < 2 || parts[1].isEmpty) return parts.first;
+  return '${parts[0]} ${parts[1][0].toUpperCase()}.';
 }
 
 const categories = <CategoryItem>[
@@ -42,35 +71,14 @@ const categories = <CategoryItem>[
   CategoryItem('Lainnya', Icons.grid_view_rounded),
 ];
 
-const popularServices = <ServiceItem>[
-  ServiceItem('Cuci AC Split', '45–60 menit · Garansi 14 hari', 'Rp 65.000'),
-  ServiceItem('Perbaikan Korslet & Stopkontak', '60 menit · Garansi 30 hari', 'Rp 75.000'),
-  ServiceItem('Perbaikan Kran & Bocor Pipa', '45–75 menit · Garansi 14 hari', 'Rp 60.000'),
-];
+/// Tiga layanan terlaris dari katalog di server.
+List<ServiceItem> get popularServices {
+  final list = [...CatalogStore.services.value]..sort((a, b) => b.orders.compareTo(a.orders));
+  return [
+    for (final s in list.take(3))
+      ServiceItem(s.name, '${s.minutes} menit · Garansi ${s.warrantyDays} hari', rupiah(s.price)),
+  ];
+}
 
-const technicians = <Technician>[
-  Technician(
-    id: 'tech-1',
-    name: 'Budi S.',
-    skill: 'Servis AC',
-    rating: '4.9',
-    distance: '1,2 km',
-    price: 'Mulai Rp 65.000',
-  ),
-  Technician(
-    id: 'tech-2',
-    name: 'Andi W.',
-    skill: 'Listrik',
-    rating: '4.8',
-    distance: '1,8 km',
-    price: 'Mulai Rp 75.000',
-  ),
-  Technician(
-    id: 'tech-3',
-    name: 'Rudi H.',
-    skill: 'Saluran Air',
-    rating: '4.9',
-    distance: '2,1 km',
-    price: 'Mulai Rp 60.000',
-  ),
-];
+/// Teknisi terdekat dari server (semua kategori), untuk beranda.
+List<Technician> get technicians => [for (final n in CatalogStore.nearby.value) n.tech];

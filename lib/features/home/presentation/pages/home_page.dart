@@ -14,6 +14,7 @@ import 'notifications_page.dart';
 import 'service_detail_page.dart';
 import 'service_list_page.dart';
 import 'technician_profile_page.dart';
+import '../../data/catalog_store.dart';
 
 void _open(BuildContext context, Widget page) {
   Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
@@ -82,7 +83,12 @@ class HomePage extends StatelessWidget {
             onAction: () => _open(context, const ServiceListPage(title: 'Layanan populer')),
           ),
           const SizedBox(height: 4),
-          for (final s in popularServices) _ServiceRow(item: s),
+          ValueListenableBuilder<List<ServiceEntry>>(
+            valueListenable: CatalogStore.services,
+            builder: (context, _, __) => Column(
+              children: [for (final s in popularServices) _ServiceRow(item: s)],
+            ),
+          ),
         ],
       ),
     );
@@ -371,19 +377,34 @@ class _TechnicianRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: IntrinsicHeight(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            for (var i = 0; i < technicians.length; i++) ...[
-              if (i > 0) const SizedBox(width: 10),
-              SizedBox(width: 148, child: _TechnicianCard(tech: technicians[i])),
-            ],
-          ],
-        ),
-      ),
+    return ValueListenableBuilder<List<NearbyTechnician>>(
+      valueListenable: CatalogStore.nearby,
+      builder: (context, _, __) {
+        final list = technicians;
+        if (list.isEmpty) {
+          return Padding(
+            padding: const EdgeInsets.symmetric(vertical: 16),
+            child: Text(
+              'Belum ada teknisi terdaftar di sekitar lokasimu.',
+              style: AppText.body(13, color: AppColors.mute),
+            ),
+          );
+        }
+        return SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (var i = 0; i < list.length; i++) ...[
+                  if (i > 0) const SizedBox(width: 10),
+                  SizedBox(width: 148, child: _TechnicianCard(tech: list[i])),
+                ],
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }
@@ -401,7 +422,19 @@ class _TechnicianCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const ImageSlot(height: 112, radius: 6),
+          if (tech.photoUrl != null)
+            ClipRRect(
+              borderRadius: BorderRadius.circular(6),
+              child: Image.network(
+                tech.photoUrl!,
+                height: 112,
+                width: double.infinity,
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => const ImageSlot(height: 112, radius: 6),
+              ),
+            )
+          else
+            const ImageSlot(height: 112, radius: 6),
           const SizedBox(height: 8),
           Text(
             tech.name,

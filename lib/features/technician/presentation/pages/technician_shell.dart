@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../shared/widgets/app_widgets.dart';
+import '../../../auth/data/auth_service.dart';
 import '../../../auth/presentation/pages/login_page.dart';
 import 'tech_account_page.dart';
 import 'tech_earnings_page.dart';
@@ -25,6 +26,7 @@ class _TechnicianShellState extends State<TechnicianShell> {
   int _index = 0;
 
   void _logout() {
+    AuthService.logout();
     Navigator.of(context).pushAndRemoveUntil(
       MaterialPageRoute(builder: (_) => const LoginPage()),
       (route) => false,

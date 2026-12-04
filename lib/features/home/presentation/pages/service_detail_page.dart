@@ -6,6 +6,7 @@ import '../../../../shared/widgets/app_widgets.dart';
 import '../../../../shared/widgets/order_widgets.dart';
 import '../../../booking/presentation/pages/booking_flow.dart';
 import '../../data/subpage_data.dart';
+import '../../data/catalog_store.dart';
 
 class ServiceDetailPage extends StatefulWidget {
   const ServiceDetailPage({super.key, required this.service});
@@ -18,6 +19,15 @@ class ServiceDetailPage extends StatefulWidget {
 
 class _ServiceDetailPageState extends State<ServiceDetailPage> {
   int _package = 0;
+  List<ReviewEntry> _reviews = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    CatalogStore.serviceReviews(widget.service.slug).then((r) {
+      if (mounted) setState(() => _reviews = r);
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -123,7 +133,9 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
             const SizedBox(height: 24),
             SectionHeader(title: 'Ulasan', action: 'Lihat semua', onAction: () {}),
             const SizedBox(height: 8),
-            for (final r in sampleReviews) ...[
+            if (_reviews.isEmpty)
+              Text('Belum ada ulasan untuk layanan ini.', style: AppText.body(13, color: AppColors.mute)),
+            for (final r in _reviews) ...[
               ReviewTile(name: r.name, rating: r.rating, text: r.text),
               const SizedBox(height: 16),
             ],

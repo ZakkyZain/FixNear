@@ -18,7 +18,12 @@ class TechHomePage extends StatefulWidget {
 }
 
 class _TechHomePageState extends State<TechHomePage> {
-  bool _online = true;
+  bool _online = AuthSession.technician?.online ?? true;
+
+  Future<void> _toggleOnline(bool value) async {
+    final result = await TechJobStore.setOnline(value, current: _online);
+    if (mounted) setState(() => _online = result);
+  }
 
   void _openJob(String id) {
     Navigator.of(context).push(
@@ -62,7 +67,7 @@ class _TechHomePageState extends State<TechHomePage> {
                   Switch(
                     value: _online,
                     activeColor: AppColors.teal,
-                    onChanged: (v) => setState(() => _online = v),
+                    onChanged: _toggleOnline,
                   ),
                 ],
               ),

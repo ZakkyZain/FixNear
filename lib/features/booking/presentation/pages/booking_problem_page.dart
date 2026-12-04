@@ -32,7 +32,9 @@ class _BookingProblemPageState extends State<BookingProblemPage> {
 
   Future<void> _pickTechnician() async {
     final tech = await Navigator.of(context).push<Technician>(
-      MaterialPageRoute(builder: (_) => const NearbyTechniciansPage(pickMode: true)),
+      MaterialPageRoute(
+        builder: (_) => NearbyTechniciansPage(pickMode: true, serviceSlug: d.service.slug),
+      ),
     );
     if (tech != null && mounted) setState(() => d.chosenTech = tech);
   }

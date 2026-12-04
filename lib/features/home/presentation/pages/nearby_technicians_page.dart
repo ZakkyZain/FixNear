@@ -9,11 +9,18 @@ import '../../../../shared/widgets/app_widgets.dart';
 import '../../../../shared/widgets/order_widgets.dart';
 import '../../data/subpage_data.dart';
 import 'technician_profile_page.dart';
+import '../../../../core/api/api_client.dart';
+import '../../../../core/ui/messenger.dart';
+import '../../../../shared/widgets/user_avatar.dart';
+import '../../data/catalog_store.dart';
 
 class NearbyTechniciansPage extends StatefulWidget {
-  const NearbyTechniciansPage({super.key, this.pickMode = false});
+  const NearbyTechniciansPage({super.key, this.pickMode = false, this.serviceSlug});
 
   final bool pickMode;
+
+  /// Bila diisi, hanya teknisi yang bisa mengerjakan layanan ini yang ditampilkan.
+  final String? serviceSlug;
 
   @override
   State<NearbyTechniciansPage> createState() => _NearbyTechniciansPageState();
@@ -26,16 +33,45 @@ class _NearbyTechniciansPageState extends State<NearbyTechniciansPage> {
   bool _mapReady = false;
   int _tab = 0;
   int? _selected;
+  bool _loading = true;
+  late List<NearbyTechnician> _all =
+      widget.serviceSlug == null ? CatalogStore.nearby.value : <NearbyTechnician>[];
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final list = await CatalogStore.fetchNearby(serviceSlug: widget.serviceSlug);
+      if (!mounted) return;
+      setState(() => _all = list);
+      if (_mapReady) {
+        _map.fitCamera(
+          CameraFit.bounds(
+            bounds: LatLngBounds.fromPoints([_center, for (final t in list) _pointOf(t)]),
+            padding: const EdgeInsets.all(40),
+          ),
+        );
+      }
+    } on ApiException catch (e) {
+      if (mounted) showToast(e.message);
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
 
   LatLng get _center => userLocation.value.position;
 
   LatLng _pointOf(NearbyTechnician t) => LatLng(_center.latitude + t.dLat, _center.longitude + t.dLng);
 
   List<NearbyTechnician> get _items {
-    final list = [...nearbyTechnicians];
+    final list = [..._all];
     switch (_tab) {
       case 1:
-        list.sort((a, b) => b.tech.rating.compareTo(a.tech.rating));
+        list.sort((a, b) => (double.tryParse(b.tech.rating) ?? 0).compareTo(double.tryParse(a.tech.rating) ?? 0));
       case 2:
         list.sort((a, b) => a.distanceKm.compareTo(b.distanceKm));
       case 3:
@@ -69,7 +105,7 @@ class _NearbyTechniciansPageState extends State<NearbyTechniciansPage> {
   Widget build(BuildContext context) {
     final items = _items;
     final selected = (_selected != null && _selected! < items.length) ? _selected : null;
-    final allPoints = [_center, for (final t in nearbyTechnicians) _pointOf(t)];
+    final allPoints = [_center, for (final t in _all) _pointOf(t)];
 
     return Scaffold(
       body: SafeArea(
@@ -162,7 +198,7 @@ class _NearbyTechniciansPageState extends State<NearbyTechniciansPage> {
                     style: AppText.display(18, weight: FontWeight.w700, spacing: -0.2),
                   ),
                 ),
-                Text('Radius 3 km', style: AppText.body(12, color: AppColors.mute)),
+                Text('Radius 20 km', style: AppText.body(12, color: AppColors.mute)),
               ],
             ),
             const SizedBox(height: 12),
@@ -171,7 +207,7 @@ class _NearbyTechniciansPageState extends State<NearbyTechniciansPage> {
                 padding: const EdgeInsets.symmetric(vertical: 24),
                 child: Center(
                   child: Text(
-                    'Belum ada teknisi yang tersedia sekarang.',
+                    _loading ? 'Memuat teknisi…' : 'Belum ada teknisi yang tersedia sekarang.',
                     style: AppText.body(13, color: AppColors.mute),
                   ),
                 ),
@@ -238,7 +274,7 @@ class _TechCard extends StatelessWidget {
       padding: const EdgeInsets.all(12),
       child: Row(
         children: [
-          const ImageSlot(width: 56, height: 56),
+          UserAvatar(size: 56, url: t.photoUrl),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -259,7 +295,7 @@ class _TechCard extends StatelessWidget {
                 ),
                 if (!item.availableNow)
                   Text(
-                    'Sedang mengerjakan pesanan lain',
+                    'Sedang tidak tersedia',
                     style: AppText.body(11, color: AppColors.danger),
                   ),
               ],

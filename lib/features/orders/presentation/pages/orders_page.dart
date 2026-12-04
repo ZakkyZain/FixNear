@@ -19,7 +19,15 @@ void _push(BuildContext context, Widget page) {
 }
 
 void _openTracking(BuildContext context, OrderRecord o) {
-  _push(context, TrackingPage(customer: o.address, orderId: o.id, technicianName: o.technician.name));
+  _push(
+    context,
+    TrackingPage(
+      customer: o.address,
+      technicianStart: o.technicianStart,
+      orderId: o.id,
+      technicianName: o.technician.name,
+    ),
+  );
 }
 
 class OrdersPage extends StatefulWidget {

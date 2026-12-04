@@ -2,6 +2,7 @@ import 'package:image_picker/image_picker.dart';
 
 import '../../../../core/state/user_location.dart';
 import '../../../../core/utils/schedule.dart';
+import '../../../orders/data/order_api.dart' show scheduleParam;
 import '../../../home/data/mock_data.dart';
 import '../../../home/data/subpage_data.dart';
 import '../../../tracking/domain/models/place.dart';
@@ -54,10 +55,13 @@ class BookingDraft {
     return parts.join(' · ');
   }
 
-  Technician matchTechnician() {
-    if (chosenTech != null) return chosenTech!;
-    return technicians.first;
+  /// Waktu jadwal yang dipilih, dalam format yang diminta server (null kalau "secepatnya").
+  String? get scheduledAt {
+    if (asap) return null;
+    final slot = scheduleSlots[(slotIndex ?? 2).clamp(0, scheduleSlots.length - 1)];
+    final parts = slot.split('.');
+    final now = DateTime.now();
+    final day = DateTime(now.year, now.month, now.day).add(Duration(days: dayIndex));
+    return scheduleParam(DateTime(day.year, day.month, day.day, int.parse(parts[0]), int.parse(parts[1])));
   }
-
-  int etaFor(Technician tech) => 12;
 }

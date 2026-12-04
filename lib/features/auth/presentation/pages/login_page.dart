@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/config/app_config.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/app_widgets.dart';
 import '../../../home/presentation/pages/main_shell.dart';
 import '../../../technician/presentation/pages/technician_shell.dart';
+import '../../../../core/api/api_client.dart';
 import '../../data/auth_service.dart';
 import 'account_fields.dart';
 import 'role_page.dart';
@@ -20,6 +22,66 @@ class _LoginPageState extends State<LoginPage> {
   final _email = TextEditingController();
   final _password = TextEditingController();
   bool _loading = false;
+  int _logoTaps = 0;
+
+  // Ketuk logo 5 kali untuk mengatur alamat server (tidak tertanam di APK).
+  void _onLogoTap() {
+    _logoTaps++;
+    if (_logoTaps >= 5) {
+      _logoTaps = 0;
+      _showServerDialog();
+    }
+  }
+
+  Future<void> _showServerDialog() async {
+    final controller = TextEditingController(text: AppConfig.apiBaseUrl);
+    String? testResult;
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('Alamat server'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              TextField(
+                controller: controller,
+                keyboardType: TextInputType.url,
+                autocorrect: false,
+                decoration: const InputDecoration(hintText: 'http://192.168.1.10:8000/api'),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'Emulator Android: http://10.0.2.2:8000/api\nHP asli: http://IP-laptop:8000/api',
+                style: AppText.body(12, color: AppColors.mute, height: 1.4),
+              ),
+              if (testResult != null) ...[
+                const SizedBox(height: 8),
+                Text(testResult!, style: AppText.body(12, weight: FontWeight.w700)),
+              ],
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () async {
+                await AppConfig.saveApiBaseUrl(controller.text);
+                try {
+                  await ApiClient.get('/');
+                  setDialogState(() => testResult = 'Terhubung ke ${AppConfig.apiBaseUrl}');
+                } on ApiException catch (e) {
+                  setDialogState(() => testResult = e.message);
+                }
+              },
+              child: const Text('Simpan & tes'),
+            ),
+            TextButton(onPressed: () => Navigator.of(dialogContext).pop(), child: const Text('Tutup')),
+          ],
+        ),
+      ),
+    );
+    controller.dispose();
+  }
 
   @override
   void dispose() {
@@ -70,7 +132,7 @@ class _LoginPageState extends State<LoginPage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const AppLogo(onDark: true),
+                      GestureDetector(onTap: _onLogoTap, child: const AppLogo(onDark: true)),
                       const SizedBox(height: 28),
                       Text(
                         'Selamat datang kembali',

@@ -118,13 +118,25 @@ class OrderDetailPage extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Text(o.notes.isEmpty ? 'Tidak ada catatan.' : o.notes, style: AppText.body(13, height: 1.45)),
-                      if (o.photos.isNotEmpty || o.samplePhotoSlots > 0) ...[
+                      if (o.photos.isNotEmpty || o.photoUrls.isNotEmpty || o.samplePhotoSlots > 0) ...[
                         const SizedBox(height: 12),
                         Wrap(
                           spacing: 8,
                           runSpacing: 8,
                           children: [
                             for (final f in o.photos) _ReadOnlyThumb(file: f),
+                            if (o.photos.isEmpty)
+                              for (final u in o.photoUrls)
+                                ClipRRect(
+                                  borderRadius: BorderRadius.circular(8),
+                                  child: Image.network(
+                                    u,
+                                    width: 72,
+                                    height: 72,
+                                    fit: BoxFit.cover,
+                                    errorBuilder: (_, __, ___) => const ImageSlot(width: 72, height: 72, radius: 8),
+                                  ),
+                                ),
                             for (var i = 0; i < o.samplePhotoSlots; i++)
                               const ImageSlot(width: 72, height: 72, radius: 8),
                           ],
@@ -228,7 +240,12 @@ class _Actions extends StatelessWidget {
               label: 'Lacak teknisi',
               onPressed: () => _push(
                 context,
-                TrackingPage(customer: o.address, orderId: o.id, technicianName: o.technician.name),
+                TrackingPage(
+                  customer: o.address,
+                  technicianStart: o.technicianStart,
+                  orderId: o.id,
+                  technicianName: o.technician.name,
+                ),
               ),
             ),
           ),

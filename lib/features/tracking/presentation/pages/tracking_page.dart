@@ -18,13 +18,19 @@ class TrackingPage extends StatefulWidget {
   const TrackingPage({
     super.key,
     required this.customer,
+    this.technicianStart,
     this.orderId = 'FN-0001',
     this.technicianName = 'Budi S.',
     this.securityCode = '4821',
     this.service = const SimulatedTrackingService(),
   });
 
+  /// Alamat & koordinat tujuan pelanggan yang tersimpan (dari `orders`).
   final PickedPlace customer;
+
+  /// Koordinat awal teknisi yang tersimpan (dari `technician_profiles` / lokasi terakhir teknisi).
+  final LatLng? technicianStart;
+
   final String orderId;
   final String technicianName;
   final String securityCode;
@@ -37,11 +43,22 @@ class TrackingPage extends StatefulWidget {
 class _TrackingPageState extends State<TrackingPage> {
   final _map = MapController();
   bool _mapReady = false;
+  bool _initialFitDone = false;
   RouteInfo? _route;
   TrackingUpdate? _update;
   StreamSubscription<TrackingUpdate>? _sub;
   bool _follow = false;
-  LatLng? _start; // posisi awal teknisi, dipakai selama rute masih dimuat
+  LatLng? _start;
+  String? _errorMessage;
+
+  bool _isValidLatLng(LatLng p) {
+    if (p.latitude.isNaN || p.longitude.isNaN) return false;
+    if (p.latitude == 0 && p.longitude == 0) return false;
+    return p.latitude >= -90 &&
+        p.latitude <= 90 &&
+        p.longitude >= -180 &&
+        p.longitude <= 180;
+  }
 
   @override
   void initState() {
@@ -58,38 +75,77 @@ class _TrackingPageState extends State<TrackingPage> {
 
   Future<void> _load() async {
     final dest = widget.customer.position;
-    final start = LatLng(dest.latitude + 0.011, dest.longitude - 0.009);
-    _start = start;
+    if (!_isValidLatLng(dest)) {
+      if (!mounted) return;
+      setState(() {
+        _errorMessage = 'Koordinat alamat pelanggan belum valid.';
+      });
+      return;
+    }
+
+    // Prioritaskan koordinat teknisi yang tersimpan; jika belum ada, fallback ke offset dekat tujuan.
+    final savedTech = widget.technicianStart;
+    final start = (savedTech != null && _isValidLatLng(savedTech))
+        ? savedTech
+        : LatLng(dest.latitude + 0.011, dest.longitude - 0.009);
+
+    setState(() {
+      _start = start;
+      _errorMessage = null;
+    });
+
     final route = await DirectionsService.route(start, dest);
     if (!mounted) return;
-    setState(() => _route = route);
-    _fitRoute();
-    _sub = widget.service.track(orderId: widget.orderId, route: route).listen(_onUpdate);
+
+    // Jika titik awal & tujuan sangat berdekatan, pastikan minimal ada 2 titik valid.
+    final safePoints = route.points.length >= 2 ? route.points : [start, dest];
+    final safeRoute = RouteInfo(
+      points: safePoints,
+      distanceMeters: route.distanceMeters,
+      durationSeconds: route.durationSeconds,
+      estimated: route.estimated,
+    );
+
+    setState(() => _route = safeRoute);
+    await _fitRoute(force: false);
+
+    await _sub?.cancel();
+    _sub = widget.service
+        .track(orderId: widget.orderId, route: safeRoute)
+        .listen(_onUpdate);
   }
 
   void _onUpdate(TrackingUpdate u) {
-    if (!mounted) return;
+    if (!mounted || !_isValidLatLng(u.position)) return;
     setState(() => _update = u);
-    if (_follow && _mapReady) _map.move(u.position, _map.camera.zoom);
+    if (_follow && _mapReady) {
+      _map.move(u.position, _map.camera.zoom);
+    }
   }
 
-  Future<void> _fitRoute() async {
+  Future<void> _fitRoute({bool force = true}) async {
     final route = _route;
-    if (route == null || !_mapReady) return;
-    await Future<void>.delayed(const Duration(milliseconds: 300));
-    if (!mounted) return;
+    if (route == null || !_mapReady || route.points.isEmpty) return;
+    if (!force && _initialFitDone) return;
+
+    await Future<void>.delayed(const Duration(milliseconds: 250));
+    if (!mounted || !_mapReady) return;
+
     _map.fitCamera(
       CameraFit.bounds(
         bounds: LatLngBounds.fromPoints(route.points),
         padding: const EdgeInsets.all(72),
       ),
     );
+    _initialFitDone = true;
   }
 
   void _toggleFollow() {
     setState(() => _follow = !_follow);
-    final u = _update;
-    if (_follow && u != null && _mapReady) _map.move(u.position, 16);
+    final pos = _update?.position ?? _start;
+    if (_follow && pos != null && _isValidLatLng(pos) && _mapReady) {
+      _map.move(pos, 16);
+    }
   }
 
   void _notReady(String message) {
@@ -101,20 +157,27 @@ class _TrackingPageState extends State<TrackingPage> {
     final topInset = MediaQuery.of(context).padding.top;
     final route = _route;
     final u = _update;
+    final dest = widget.customer.position;
+    final techPos = (u != null && _isValidLatLng(u.position)) ? u.position : _start;
 
     final markers = <Marker>[
-      Marker(
-        point: widget.customer.position,
-        width: 44,
-        height: 44,
-        child: const _MapDot(icon: Icons.home_rounded, color: AppColors.tealDark),
-      ),
-      if (u != null || _start != null)
+      if (_isValidLatLng(dest))
         Marker(
-          point: u?.position ?? _start!,
+          point: dest,
           width: 44,
           height: 44,
-          child: const _MapDot(icon: Icons.two_wheeler_rounded, color: AppColors.orange, dark: true),
+          child: const _MapDot(icon: Icons.home_rounded, color: AppColors.tealDark),
+        ),
+      if (techPos != null && _isValidLatLng(techPos))
+        Marker(
+          point: techPos,
+          width: 44,
+          height: 44,
+          child: const _MapDot(
+            icon: Icons.two_wheeler_rounded,
+            color: AppColors.orange,
+            dark: true,
+          ),
         ),
     ];
 
@@ -127,13 +190,15 @@ class _TrackingPageState extends State<TrackingPage> {
                 FlutterMap(
                   mapController: _map,
                   options: MapOptions(
-                    initialCenter: widget.customer.position,
+                    initialCenter: _isValidLatLng(dest)
+                        ? dest
+                        : const LatLng(-7.2575, 112.7521),
                     initialZoom: 14,
                     minZoom: 3,
                     maxZoom: 19,
                     onMapReady: () {
                       _mapReady = true;
-                      _fitRoute();
+                      _fitRoute(force: false);
                     },
                     interactionOptions: const InteractionOptions(
                       flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
@@ -147,7 +212,11 @@ class _TrackingPageState extends State<TrackingPage> {
                     if (route != null)
                       PolylineLayer(
                         polylines: [
-                          Polyline(points: route.points, strokeWidth: 5, color: AppColors.teal),
+                          Polyline(
+                            points: route.points,
+                            strokeWidth: 5,
+                            color: AppColors.teal,
+                          ),
                         ],
                       ),
                     MarkerLayer(markers: markers),
@@ -158,6 +227,24 @@ class _TrackingPageState extends State<TrackingPage> {
                   ],
                 ),
                 Positioned(top: topInset + 12, left: 16, child: const AppBackButton()),
+                if (_errorMessage != null)
+                  Positioned(
+                    top: topInset + 12 + 52 + 8,
+                    left: 16,
+                    right: 16,
+                    child: Material(
+                      color: Colors.white,
+                      elevation: 2,
+                      borderRadius: BorderRadius.circular(10),
+                      child: Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: Text(
+                          _errorMessage!,
+                          style: AppText.body(12, color: AppColors.danger),
+                        ),
+                      ),
+                    ),
+                  ),
                 Positioned(
                   right: 16,
                   bottom: 16,
@@ -168,7 +255,7 @@ class _TrackingPageState extends State<TrackingPage> {
                         icon: Icons.zoom_out_map_rounded,
                         tooltip: 'Tampilkan seluruh rute',
                         selected: false,
-                        onPressed: _fitRoute,
+                        onPressed: () => _fitRoute(force: true),
                       ),
                       const SizedBox(height: 10),
                       _MapButton(
@@ -186,6 +273,7 @@ class _TrackingPageState extends State<TrackingPage> {
           _InfoPanel(
             update: u,
             route: route,
+            address: widget.customer.address,
             technicianName: widget.technicianName,
             securityCode: widget.securityCode,
             onChat: () {
@@ -264,6 +352,7 @@ class _InfoPanel extends StatelessWidget {
   const _InfoPanel({
     required this.update,
     required this.route,
+    required this.address,
     required this.technicianName,
     required this.securityCode,
     required this.onChat,
@@ -272,6 +361,7 @@ class _InfoPanel extends StatelessWidget {
 
   final TrackingUpdate? update;
   final RouteInfo? route;
+  final String address;
   final String technicianName;
   final String securityCode;
   final VoidCallback onChat;
@@ -282,8 +372,11 @@ class _InfoPanel extends StatelessWidget {
     final arrived = update?.arrived ?? false;
     final meters = update?.remainingMeters ?? route?.distanceMeters;
     final seconds = update?.remainingSeconds ?? route?.durationSeconds;
-    final etaText = arrived ? 'Tiba' : (seconds == null ? '…' : '${minutesFromSeconds(seconds)} mnt');
-    final distText = arrived ? '0 m' : (meters == null ? '…' : formatDistance(meters));
+    final etaText = arrived
+        ? 'Tiba'
+        : (seconds == null ? '…' : '${minutesFromSeconds(seconds)} mnt');
+    final distText =
+        arrived ? '0 m' : (meters == null ? '…' : formatDistance(meters));
 
     return Container(
       decoration: const BoxDecoration(
@@ -305,13 +398,30 @@ class _InfoPanel extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          arrived ? 'Teknisi tiba di lokasi' : '$technicianName menuju lokasi',
-                          style: AppText.display(18, weight: FontWeight.w700, spacing: -0.2),
+                          arrived
+                              ? 'Teknisi tiba di lokasi'
+                              : '$technicianName menuju lokasi',
+                          style: AppText.display(
+                            18,
+                            weight: FontWeight.w700,
+                            spacing: -0.2,
+                          ),
                         ),
                         Text(
-                          arrived ? 'Tunjukkan kode keamanan ke teknisi' : 'Estimasi jarak $distText',
+                          arrived
+                              ? 'Tunjukkan kode keamanan ke teknisi'
+                              : 'Estimasi jarak $distText',
                           style: AppText.body(12, color: AppColors.mute),
                         ),
+                        if (address.trim().isNotEmpty) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            address,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppText.body(11, color: AppColors.mute),
+                          ),
+                        ],
                       ],
                     ),
                   ),
@@ -330,16 +440,30 @@ class _InfoPanel extends StatelessWidget {
                       ),
                       child: Row(
                         children: [
-                          Text('Kode keamanan: ', style: AppText.body(12, color: AppColors.mute)),
-                          Text(securityCode, style: AppText.display(14, weight: FontWeight.w700)),
+                          Text(
+                            'Kode keamanan: ',
+                            style: AppText.body(12, color: AppColors.mute),
+                          ),
+                          Text(
+                            securityCode,
+                            style: AppText.display(14, weight: FontWeight.w700),
+                          ),
                         ],
                       ),
                     ),
                   ),
                   const SizedBox(width: 8),
-                  SquareIconButton(icon: Icons.chat_bubble_outline_rounded, tooltip: 'Chat', onPressed: onChat),
+                  SquareIconButton(
+                    icon: Icons.chat_bubble_outline_rounded,
+                    tooltip: 'Chat',
+                    onPressed: onChat,
+                  ),
                   const SizedBox(width: 8),
-                  SquareIconButton(icon: Icons.call_outlined, tooltip: 'Telepon', onPressed: onCall),
+                  SquareIconButton(
+                    icon: Icons.call_outlined,
+                    tooltip: 'Telepon',
+                    onPressed: onCall,
+                  ),
                 ],
               ),
             ],

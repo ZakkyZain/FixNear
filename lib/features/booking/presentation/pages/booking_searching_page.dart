@@ -3,11 +3,14 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 
+import '../../../../core/api/api_client.dart';
 import '../../../../core/config/app_config.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/ui/messenger.dart';
 import '../../../../core/utils/format.dart';
 import '../../../../shared/widgets/app_widgets.dart';
 import '../../../../shared/widgets/order_widgets.dart';
+import '../../../orders/data/order_api.dart';
 import '../../../orders/domain/models/order.dart';
 import '../../domain/models/booking_draft.dart';
 import 'booking_success_page.dart';
@@ -25,50 +28,90 @@ class _BookingSearchingPageState extends State<BookingSearchingPage>
     with SingleTickerProviderStateMixin {
   late final AnimationController _radar =
       AnimationController(vsync: this, duration: const Duration(seconds: 2))..repeat();
-  Timer? _timer;
+  Timer? _poll;
+  String? _code;
+  bool _done = false;
+  bool _cancelled = false;
+  bool _checking = false;
+  int _elapsed = 0;
 
   BookingDraft get d => widget.draft;
 
   @override
   void initState() {
     super.initState();
-    _timer = Timer(Duration(seconds: d.asap ? 4 : 3), _finish);
+    _start();
   }
 
   @override
   void dispose() {
-    _timer?.cancel();
+    _poll?.cancel();
     _radar.dispose();
     super.dispose();
   }
 
-  void _finish() {
+  /// Kirim pesanan ke server. Pesanan "secepatnya" ditunggu sampai teknisi menerima;
+  /// pesanan terjadwal langsung ke halaman hasil dan menunggu konfirmasi di daftar pesanan.
+  Future<void> _start() async {
+    final String code;
+    try {
+      code = await OrderApi.create(d);
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      showToast(e.message);
+      Navigator.of(context).pop();
+      return;
+    }
+    _code = code;
+    if (_cancelled) {
+      await _cancelOnServer(code);
+      return;
+    }
     if (!mounted) return;
-    final tech = d.matchTechnician();
-    final order = OrderRecord(
-      id: OrderStore.nextId(),
-      serviceName: d.service.name,
-      packageLabel: d.package.label,
-      technician: tech,
-      address: d.address,
-      scheduleLabel: d.asap ? 'Hari ini, secepatnya' : d.scheduleLabel,
-      price: d.total,
-      status: d.asap ? OrderStatus.onTheWay : OrderStatus.scheduled,
-      units: d.units,
-      etaMinutes: d.asap ? d.etaFor(tech) : null,
-      notes: d.problemSummary,
-      photos: d.photos,
-      payment: d.payment,
-      asap: d.asap,
-    );
-    OrderStore.add(order);
+    if (!d.asap) {
+      _goSuccess();
+      return;
+    }
+    _poll = Timer.periodic(const Duration(seconds: 3), (_) => _check());
+  }
+
+  Future<void> _check() async {
+    final code = _code;
+    if (code == null || _done || _checking) return;
+    _checking = true;
+    final status = await OrderApi.statusOf(code);
+    _checking = false;
+    if (!mounted || _done) return;
+    _elapsed += 3;
+    // Berhenti menunggu setelah 90 detik; pesanan tetap mencari teknisi di daftar pesanan.
+    if ((status != null && status != OrderStatus.searching) || _elapsed >= 90) {
+      await OrderStore.refresh();
+      if (mounted && !_done) _goSuccess();
+    }
+  }
+
+  void _goSuccess() {
+    _done = true;
+    _poll?.cancel();
     Navigator.of(context).pushReplacement(
-      MaterialPageRoute(builder: (_) => BookingSuccessPage(orderId: order.id)),
+      MaterialPageRoute(builder: (_) => BookingSuccessPage(orderId: _code!)),
     );
   }
 
-  void _cancel() {
-    _timer?.cancel();
+  Future<void> _cancelOnServer(String code) async {
+    try {
+      await OrderApi.cancel(code, reason: 'Pencarian dibatalkan pelanggan');
+    } on ApiException catch (e) {
+      showToast(e.message);
+    }
+  }
+
+  Future<void> _cancel() async {
+    _cancelled = true;
+    _poll?.cancel();
+    final code = _code;
+    if (code != null) await _cancelOnServer(code);
+    if (!mounted) return;
     Navigator.of(context).popUntil((r) => r.isFirst);
   }
 

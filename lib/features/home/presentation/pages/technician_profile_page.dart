@@ -8,6 +8,9 @@ import '../../../booking/presentation/pages/booking_flow.dart';
 import '../../../chat/presentation/pages/chat_room_page.dart';
 import '../../data/mock_data.dart';
 import '../../data/subpage_data.dart';
+import '../../../../core/ui/messenger.dart';
+import '../../../../shared/widgets/user_avatar.dart';
+import '../../data/catalog_store.dart';
 
 class TechnicianProfilePage extends StatefulWidget {
   const TechnicianProfilePage({super.key, required this.tech});
@@ -21,15 +24,22 @@ class TechnicianProfilePage extends StatefulWidget {
 class _TechnicianProfilePageState extends State<TechnicianProfilePage> {
   static const _days = ['Hari ini', 'Besok', 'Lusa'];
   int _day = 1;
+  List<ReviewEntry> _reviews = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    CatalogStore.technicianReviews(widget.tech.id).then((r) {
+      if (mounted) setState(() => _reviews = r);
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
     final t = widget.tech;
-    final skills = [t.skill, 'Instalasi', 'Perbaikan'];
+    final skills = [t.skill];
     final services = <(String, int)>[
-      ('Pengecekan ${t.skill}', 50000),
-      ('Perbaikan ${t.skill}', 90000),
-      ('Pemasangan ${t.skill}', 120000),
+      for (final s in servicesInCategory(t.skill)) (s.name, s.price),
     ];
 
     return Scaffold(
@@ -43,7 +53,11 @@ class _TechnicianProfilePageState extends State<TechnicianProfilePage> {
               child: PrimaryButton(
                 label: 'Pesan teknisi ini',
                 onPressed: () {
-                  final list = servicesFor(t.skill);
+                  final list = servicesInCategory(t.skill);
+                  if (list.isEmpty) {
+                    showToast('Layanan untuk teknisi ini belum tersedia');
+                    return;
+                  }
                   startBooking(context, list.first, tech: t);
                 },
               ),
@@ -59,7 +73,7 @@ class _TechnicianProfilePageState extends State<TechnicianProfilePage> {
             const SizedBox(height: 20),
             Row(
               children: [
-                const ImageSlot(width: 80, height: 80, radius: 40),
+                UserAvatar(size: 80, radius: 40, url: t.photoUrl),
                 const SizedBox(width: 14),
                 Expanded(
                   child: Column(
@@ -92,9 +106,9 @@ class _TechnicianProfilePageState extends State<TechnicianProfilePage> {
                   children: [
                     _Stat(value: t.rating, label: 'Rating', star: true),
                     const VerticalDivider(width: 1, color: AppColors.line),
-                    const _Stat(value: '240', label: 'Pekerjaan'),
+                    _Stat(value: '${t.reviewsCount}', label: 'Ulasan'),
                     const VerticalDivider(width: 1, color: AppColors.line),
-                    const _Stat(value: '4 th', label: 'Pengalaman'),
+                    _Stat(value: rupiahShort(t.rateFrom), label: 'Tarif mulai'),
                   ],
                 ),
               ),
@@ -163,7 +177,9 @@ class _TechnicianProfilePageState extends State<TechnicianProfilePage> {
             const SizedBox(height: 24),
             SectionHeader(title: 'Ulasan', action: 'Lihat semua', onAction: () {}),
             const SizedBox(height: 8),
-            for (final r in sampleReviews) ...[
+            if (_reviews.isEmpty)
+              Text('Belum ada ulasan.', style: AppText.body(13, color: AppColors.mute)),
+            for (final r in _reviews) ...[
               ReviewTile(name: r.name, rating: r.rating, text: r.text),
               const SizedBox(height: 16),
             ],

@@ -4,7 +4,9 @@ import 'dart:typed_data';
 import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:http/http.dart' as http;
 
+import '../../../core/api/api_client.dart';
 import '../../../core/config/app_config.dart';
+import '../../../core/state/live_sync.dart';
 
 class AuthUser {
   const AuthUser({
@@ -46,6 +48,7 @@ class TechnicianProfile {
     required this.rateFrom,
     required this.address,
     required this.area,
+    this.online = true,
   });
 
   factory TechnicianProfile.fromJson(Map<String, dynamic> j) => TechnicianProfile(
@@ -55,6 +58,7 @@ class TechnicianProfile {
         rateFrom: j['rate_from'] as int,
         address: j['address'] as String,
         area: j['area'] as String,
+        online: j['online'] as bool? ?? true,
       );
 
   final String businessName;
@@ -63,6 +67,7 @@ class TechnicianProfile {
   final int rateFrom;
   final String address;
   final String area;
+  final bool online;
 }
 
 /// Galat dari server atau jaringan, dengan pesan yang siap ditampilkan.
@@ -143,6 +148,16 @@ class AuthService {
     return _startSessionWithProfile(data);
   }
 
+  /// Keluar: hentikan sinkronisasi, kosongkan data sesi dan token.
+  static void logout() {
+    // Cabut token di server (hasil diabaikan); dipanggil sebelum token lokal dihapus.
+    ApiClient.post('/logout').catchError((_) => <String, dynamic>{});
+    LiveSync.stop();
+    AuthSession.token = null;
+    AuthSession.technicianNotifier.value = null;
+    AuthSession.user = null;
+  }
+
   /// Ambil data terbaru user yang login (dan profil usaha untuk teknisi).
   static Future<AuthUser> fetchMe() async {
     return _applyMe(await _send('GET', '/me', auth: true));
@@ -197,6 +212,7 @@ class AuthService {
     final user = AuthUser.fromJson(data['user'] as Map<String, dynamic>);
     AuthSession.user = user;
     AuthSession.token = data['token'] as String;
+    LiveSync.start(technician: user.isTechnician);
     return user;
   }
 

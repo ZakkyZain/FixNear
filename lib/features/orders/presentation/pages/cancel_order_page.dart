@@ -5,6 +5,9 @@ import '../../../../core/utils/format.dart';
 import '../../../../shared/widgets/app_widgets.dart';
 import '../../../../shared/widgets/order_widgets.dart';
 import '../../domain/models/order.dart';
+import '../../../../core/api/api_client.dart';
+import '../../../../core/ui/messenger.dart';
+import '../../data/order_api.dart';
 
 class CancelOrderPage extends StatefulWidget {
   const CancelOrderPage({super.key, required this.orderId});
@@ -33,11 +36,23 @@ class _CancelOrderPageState extends State<CancelOrderPage> {
     super.dispose();
   }
 
-  void _confirm(OrderRecord order) {
-    order.status = OrderStatus.cancelled;
-    order.etaMinutes = null;
-    OrderStore.changed();
-    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Pesanan dibatalkan')));
+  bool _busy = false;
+
+  Future<void> _confirm(OrderRecord order) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    final note = _note.text.trim();
+    final reason = note.isEmpty ? _reasons[_reason] : '${_reasons[_reason]}: $note';
+    try {
+      await OrderApi.cancel(order.id, reason: reason);
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      showToast(e.message);
+      return;
+    }
+    if (!mounted) return;
+    showToast('Pesanan dibatalkan');
     Navigator.of(context).pop();
   }
 
@@ -54,9 +69,9 @@ class _CancelOrderPageState extends State<CancelOrderPage> {
             const SizedBox(width: 10),
             Expanded(
               child: PrimaryButton(
-                label: 'Batalkan pesanan',
+                label: _busy ? 'Memproses…' : 'Batalkan pesanan',
                 background: AppColors.danger,
-                onPressed: () => _confirm(order),
+                onPressed: _busy ? null : () => _confirm(order),
               ),
             ),
           ],
