@@ -89,7 +89,7 @@ class _TechHomePageState extends State<TechHomePage> {
                   ),
                   Switch(
                     value: _online,
-                    activeThumbColor: AppColors.teal,
+                    activeColor: AppColors.teal,
                     onChanged: _toggleOnline,
                   ),
                 ],

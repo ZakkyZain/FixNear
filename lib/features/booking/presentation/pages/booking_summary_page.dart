@@ -5,6 +5,7 @@ import '../../../../core/utils/format.dart';
 import '../../../../shared/widgets/app_widgets.dart';
 import '../../../../shared/widgets/order_widgets.dart';
 import '../../domain/models/booking_draft.dart';
+import '../../domain/models/payment_methods.dart';
 import 'booking_flow.dart';
 import 'booking_searching_page.dart';
 
@@ -153,9 +154,19 @@ class _BookingSummaryPageState extends State<BookingSummaryPage> {
             const SizedBox(height: 24),
             Text('Metode pembayaran', style: AppText.display(18, weight: FontWeight.w700, spacing: -0.2)),
             const SizedBox(height: 12),
-            for (final p in BookingDraft.payments) ...[
-              ChoiceTile(label: p, selected: d.payment == p, onTap: () => setState(() => d.payment = p)),
-              const SizedBox(height: 8),
+            for (final g in PaymentMethod.groups.entries) ...[
+              Padding(
+                padding: const EdgeInsets.only(top: 4, bottom: 8),
+                child: Text(g.key, style: AppText.body(12.5, weight: FontWeight.w700, color: AppColors.mute)),
+              ),
+              for (final p in g.value) ...[
+                ChoiceTile(
+                  label: p.label,
+                  selected: d.payment == p.label,
+                  onTap: () => setState(() => d.payment = p.label),
+                ),
+                const SizedBox(height: 8),
+              ],
             ],
             const SizedBox(height: 16),
             Text('Rincian biaya', style: AppText.display(18, weight: FontWeight.w700, spacing: -0.2)),

@@ -4,6 +4,7 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/format.dart';
 import '../../../../shared/widgets/app_widgets.dart';
 import '../../../../shared/widgets/order_widgets.dart';
+import '../../../../shared/widgets/payment_widgets.dart';
 import '../../../chat/presentation/pages/chat_room_page.dart';
 import '../../../orders/domain/models/order.dart';
 import '../../../orders/presentation/pages/order_detail_page.dart';
@@ -112,6 +113,10 @@ class BookingSuccessPage extends StatelessWidget {
                   ],
                 ),
               ),
+              if (order.status != OrderStatus.cancelled) ...[
+                const SizedBox(height: 12),
+                PaymentInstructions(method: order.payment, orderCode: order.id, total: order.price),
+              ],
               const SizedBox(height: 24),
               if (live) ...[
                 PrimaryButton(

@@ -6,6 +6,7 @@ import '../../../orders/data/order_api.dart' show scheduleParam;
 import '../../../home/data/mock_data.dart';
 import '../../../home/data/subpage_data.dart';
 import '../../../tracking/domain/models/place.dart';
+import 'payment_methods.dart';
 
 class BookingDraft {
   BookingDraft({
@@ -15,7 +16,6 @@ class BookingDraft {
   });
 
   static const voucherCode = 'FIXHEMAT';
-  static const payments = ['E-wallet', 'Transfer / Virtual Account', 'Bayar tunai ke teknisi'];
 
   final ServiceEntry service;
   int packageIndex;
@@ -29,7 +29,7 @@ class BookingDraft {
   final Set<String> quickProblems = <String>{};
   List<XFile> photos = <XFile>[];
   int units = 1;
-  String payment = payments.first;
+  String payment = PaymentMethod.qris.label;
   bool voucherApplied = false;
 
   ServicePackage get package {

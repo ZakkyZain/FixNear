@@ -8,6 +8,7 @@ import '../../../../core/utils/format.dart';
 import '../../../../shared/widgets/app_widgets.dart';
 import '../../../../shared/widgets/map_preview.dart';
 import '../../../../shared/widgets/order_widgets.dart';
+import '../../../../shared/widgets/payment_widgets.dart';
 import '../../../booking/presentation/pages/booking_flow.dart';
 import '../../../chat/presentation/pages/chat_room_page.dart';
 import '../../../home/data/subpage_data.dart';
@@ -159,6 +160,10 @@ class OrderDetailPage extends StatelessWidget {
                     ],
                   ),
                 ),
+                if (o.status != OrderStatus.done && o.status != OrderStatus.cancelled) ...[
+                  const SizedBox(height: 12),
+                  PaymentInstructions(method: o.payment, orderCode: o.id, total: o.price),
+                ],
                 if (o.status == OrderStatus.done && o.warrantyUntil != null) ...[
                   const SizedBox(height: 12),
                   AppCard(

@@ -218,8 +218,8 @@ class _TechRoutePageState extends State<TechRoutePage> {
                               ),
                           ],
                         ),
-                        const SimpleAttributionWidget(
-                          source: Text('OpenStreetMap contributors'),
+                        SimpleAttributionWidget(
+                          source: const Text('OpenStreetMap contributors'),
                           alignment: Alignment.bottomLeft,
                         ),
                       ],
