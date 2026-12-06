@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:image_picker/image_picker.dart';
-
+import '../../../../core/api/api_client.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/ui/messenger.dart';
 import '../../../../shared/widgets/app_widgets.dart';
-import '../../../../shared/widgets/order_widgets.dart';
+import '../../../home/data/catalog_store.dart';
 import '../../domain/models/order.dart';
 
 class ReviewPage extends StatefulWidget {
@@ -17,14 +17,12 @@ class ReviewPage extends StatefulWidget {
 
 class _ReviewPageState extends State<ReviewPage> {
   static const _tags = ['Tepat waktu', 'Rapi', 'Ramah', 'Harga sesuai', 'Penjelasan jelas'];
-  static const _tips = ['Rp 5rb', 'Rp 10rb', 'Rp 20rb'];
 
   final _text = TextEditingController();
   final _selectedTags = <String>{};
-  List<XFile> _photos = [];
   int _rating = 0;
   bool _anonymous = false;
-  int? _tip;
+  bool _sending = false;
 
   @override
   void dispose() {
@@ -32,15 +30,37 @@ class _ReviewPageState extends State<ReviewPage> {
     super.dispose();
   }
 
-  void _submit(OrderRecord order) {
+  Future<void> _submit(OrderRecord order) async {
+    if (_sending) return;
     if (_rating == 0) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Beri rating bintang dulu')));
+      showToast('Beri rating bintang dulu');
       return;
     }
-    order.reviewed = true;
-    OrderStore.changed();
-    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Terima kasih atas ulasan anda')));
-    Navigator.of(context).pop();
+    setState(() => _sending = true);
+    try {
+      await ApiClient.post('/orders/${order.id}/review', body: {
+        'rating': _rating,
+        'comment': _text.text.trim(),
+        'anonymous': _anonymous,
+        'tags': _selectedTags.toList(),
+      });
+      order.reviewed = true;
+      OrderStore.changed();
+      // Rating teknisi berubah: muat ulang daftar teknisi dan pesanan.
+      CatalogStore.loadNearby(quiet: true);
+      OrderStore.refresh();
+      showToast('Terima kasih atas ulasan anda');
+      if (mounted) Navigator.of(context).pop();
+    } on ApiException catch (e) {
+      showToast(e.message);
+      if (e.message.contains('sudah diulas')) {
+        order.reviewed = true;
+        OrderStore.changed();
+        if (mounted) Navigator.of(context).pop();
+      }
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
   }
 
   @override
@@ -48,7 +68,7 @@ class _ReviewPageState extends State<ReviewPage> {
     final order = OrderStore.find(widget.orderId);
     if (order == null) return const Scaffold(body: SizedBox.shrink());
     return Scaffold(
-      bottomNavigationBar: FixedBottomBar(child: PrimaryButton(label: 'Kirim ulasan', onPressed: () => _submit(order))),
+      bottomNavigationBar: FixedBottomBar(child: PrimaryButton(label: _sending ? 'Mengirim…' : 'Kirim ulasan', onPressed: _sending ? null : () => _submit(order))),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
@@ -132,10 +152,6 @@ class _ReviewPageState extends State<ReviewPage> {
               maxLength: 500,
             ),
             const SizedBox(height: 16),
-            Text('Foto hasil pekerjaan', style: AppText.display(18, weight: FontWeight.w700, spacing: -0.2)),
-            const SizedBox(height: 12),
-            PhotoPicker(photos: _photos, onChanged: (l) => setState(() => _photos = l)),
-            const SizedBox(height: 16),
             InkWell(
               onTap: () => setState(() => _anonymous = !_anonymous),
               child: Row(
@@ -148,31 +164,6 @@ class _ReviewPageState extends State<ReviewPage> {
                   Expanded(child: Text('Tampilkan sebagai anonim', style: AppText.body(13))),
                 ],
               ),
-            ),
-            const SizedBox(height: 16),
-            Text('Beri tip untuk teknisi (opsional)', style: AppText.display(18, weight: FontWeight.w700, spacing: -0.2)),
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (var i = 0; i < _tips.length; i++)
-                  ChoiceChip(
-                    label: Text(_tips[i]),
-                    selected: _tip == i,
-                    showCheckmark: false,
-                    onSelected: (on) => setState(() => _tip = on ? i : null),
-                    selectedColor: AppColors.teal,
-                    backgroundColor: Colors.white,
-                    side: BorderSide(color: _tip == i ? AppColors.teal : AppColors.lineStrong),
-                    shape: const StadiumBorder(),
-                    labelStyle: AppText.body(
-                      12,
-                      weight: FontWeight.w600,
-                      color: _tip == i ? Colors.white : AppColors.ink,
-                    ),
-                  ),
-              ],
             ),
           ],
         ),

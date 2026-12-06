@@ -1,75 +1,63 @@
 import 'package:flutter/foundation.dart';
 
+import '../../../../core/api/api_client.dart';
+import '../../../../core/ui/messenger.dart';
+
 class ChatMessage {
   const ChatMessage({
+    required this.id,
     required this.text,
     required this.fromMe,
     required this.time,
-    this.isPhoto = false,
   });
 
+  factory ChatMessage.fromJson(Map<String, dynamic> j) => ChatMessage(
+        id: j['id'] as int,
+        text: j['body'] as String,
+        fromMe: j['mine'] as bool,
+        time: DateTime.parse(j['created_at'] as String).toLocal(),
+      );
+
+  final int id;
   final String text;
   final bool fromMe;
   final DateTime time;
-  final bool isPhoto;
 }
 
+/// Satu percakapan = satu pasangan pelanggan-teknisi (semua pesanan di antara mereka). [id] adalah id pengguna lawan bicara.
 class ChatThread {
   ChatThread({
     required this.id,
     required this.name,
-    required this.role,
     required this.subtitle,
-    required this.messages,
+    this.photoUrl,
     this.unread = 0,
-    this.isSupport = false,
-    this.technicianId,
-  });
+    this.open = true,
+    this.lastText,
+    this.lastTime,
+    List<ChatMessage>? messages,
+  }) : messages = messages ?? [];
 
   final String id;
   final String name;
-  final String role;
   final String subtitle;
-  final List<ChatMessage> messages;
+  final String? photoUrl;
   int unread;
-  final bool isSupport;
-  final String? technicianId;
 
-  ChatMessage get lastMessage => messages.last;
+  /// False bila pesanan dibatalkan: pesan lama masih bisa dibaca, tapi tidak bisa mengirim.
+  final bool open;
+  String? lastText;
+  DateTime? lastTime;
+  final List<ChatMessage> messages;
 }
 
+/// Daftar percakapan dan isi pesan dari server. Diperbarui berkala oleh LiveSync dan oleh
+/// halaman ruang chat yang sedang terbuka.
 class ChatStore {
-  static final ValueNotifier<List<ChatThread>> threads = ValueNotifier<List<ChatThread>>([
-    ChatThread(
-      id: 'bantuan',
-      name: 'Bantuan FixNear',
-      role: 'Dukungan pelanggan',
-      subtitle: 'Pusat bantuan & klaim',
-      isSupport: true,
-      messages: [
-        ChatMessage(
-          text: 'Halo, ada kendala dengan pesanan atau garansi yang bisa kami bantu?',
-          fromMe: false,
-          time: DateTime.now().subtract(const Duration(minutes: 45)),
-        ),
-      ],
-    ),
-    ChatThread(
-      id: 'tech-1',
-      name: 'Budi S.',
-      role: 'Teknisi Servis AC',
-      subtitle: '#FN-0102 · Cuci AC Split',
-      technicianId: 'tech-1',
-      unread: 1,
-      messages: [
-        ChatMessage(
-          text: 'Permisi kak, saya sudah jalan menuju lokasi di Jl. Diponegoro.',
-          fromMe: false,
-          time: DateTime.now().subtract(const Duration(minutes: 12)),
-        ),
-      ],
-    ),
-  ]);
+  static final ValueNotifier<List<ChatThread>> threads = ValueNotifier<List<ChatThread>>([]);
+
+  /// Jumlah pesan belum dibaca di semua percakapan (untuk lencana).
+  static int get totalUnread => threads.value.fold(0, (sum, t) => sum + t.unread);
 
   static ChatThread? byId(String id) {
     for (final t in threads.value) {
@@ -78,45 +66,88 @@ class ChatStore {
     return null;
   }
 
-  static ChatThread openTechnicianThread({
-    required String technicianId,
-    required String name,
-    required String skill,
-    String? orderId,
-  }) {
-    final existing = byId(technicianId);
-    if (existing != null) return existing;
-    final created = ChatThread(
-      id: technicianId,
-      name: name,
-      role: 'Teknisi $skill',
-      subtitle: orderId == null ? skill : '#$orderId · $skill',
-      technicianId: technicianId,
-      messages: [
-        ChatMessage(
-          text: 'Halo, ada yang bisa saya bantu terkait pekerjaan?',
-          fromMe: false,
-          time: DateTime.now(),
-        ),
-      ],
-    );
-    threads.value = [...threads.value, created];
-    return created;
+  static void clear() {
+    threads.value = [];
   }
 
-  static void send(String threadId, String text, {bool isPhoto = false}) {
-    final thread = byId(threadId);
-    if (thread == null || text.trim().isEmpty) return;
-    thread.messages.add(
-      ChatMessage(text: text.trim(), fromMe: true, time: DateTime.now(), isPhoto: isPhoto),
-    );
-    threads.value = [...threads.value];
+  /// Muat daftar percakapan. Gagal jaringan diabaikan (data lama tetap tampil).
+  static Future<void> refresh() async {
+    try {
+      final data = await ApiClient.get('/chats');
+      final previous = {for (final t in threads.value) t.id: t};
+      threads.value = [
+        for (final raw in data['chats'] as List) _thread(raw as Map<String, dynamic>, previous),
+      ];
+    } on ApiException {
+      // dicoba lagi pada putaran berikutnya
+    }
   }
 
-  static void markRead(String threadId) {
-    final thread = byId(threadId);
-    if (thread == null || thread.unread == 0) return;
-    thread.unread = 0;
-    threads.value = [...threads.value];
+  static ChatThread _thread(Map<String, dynamic> j, Map<String, ChatThread> previous) {
+    final id = '${j['id']}';
+    final last = j['last_message'] as Map<String, dynamic>?;
+    final old = previous[id];
+    return ChatThread(
+      id: id,
+      name: j['name'] as String,
+      subtitle: '#${j['order_code']} · ${j['service']}',
+      photoUrl: j['photo_url'] as String?,
+      unread: j['unread'] as int,
+      open: j['open'] as bool? ?? true,
+      lastText: last?['body'] as String?,
+      lastTime: last == null ? null : DateTime.parse(last['created_at'] as String).toLocal(),
+      messages: old?.messages,
+    );
+  }
+
+  /// Ambil pesan baru untuk satu percakapan (yang sudah dimuat tidak diambil lagi) dan tandai terbaca.
+  static Future<void> loadMessages(String id) async {
+    final thread = byId(id);
+    if (thread == null) return;
+    try {
+      final after = thread.messages.isEmpty ? null : thread.messages.last.id;
+      final data = await ApiClient.get(
+        '/chats/$id/messages',
+        query: after == null ? null : {'after': '$after'},
+      );
+      final fresh = [for (final m in data['messages'] as List) ChatMessage.fromJson(m as Map<String, dynamic>)];
+      final changed = _append(thread, fresh) || thread.unread != 0;
+      thread.unread = 0;
+      if (changed) threads.value = [...threads.value];
+    } on ApiException {
+      // dicoba lagi pada putaran berikutnya
+    }
+  }
+
+  /// Kirim pesan. Mengembalikan true bila berhasil.
+  static Future<bool> send(String id, String text) async {
+    final thread = byId(id);
+    final body = text.trim();
+    if (thread == null || body.isEmpty) return false;
+    try {
+      final data = await ApiClient.post('/chats/$id/messages', body: {'body': body});
+      _append(thread, [ChatMessage.fromJson(data)]);
+      threads.value = [...threads.value];
+      return true;
+    } on ApiException catch (e) {
+      showToast(e.message);
+      return false;
+    }
+  }
+
+  /// Tambahkan pesan yang belum ada (poll dan kirim bisa membawa pesan yang sama). True bila ada yang baru.
+  static bool _append(ChatThread thread, List<ChatMessage> incoming) {
+    var added = false;
+    for (final m in incoming) {
+      if (thread.messages.any((x) => x.id == m.id)) continue;
+      thread.messages.add(m);
+      added = true;
+    }
+    if (added) {
+      thread.messages.sort((a, b) => a.id.compareTo(b.id));
+      thread.lastText = thread.messages.last.text;
+      thread.lastTime = thread.messages.last.time;
+    }
+    return added;
   }
 }

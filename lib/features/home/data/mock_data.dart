@@ -60,16 +60,27 @@ String shortName(String full) {
   return '${parts[0]} ${parts[1][0].toUpperCase()}.';
 }
 
-const categories = <CategoryItem>[
-  CategoryItem('Servis AC', Icons.ac_unit_rounded),
-  CategoryItem('Listrik', Icons.bolt_rounded),
-  CategoryItem('Saluran Air', Icons.plumbing_rounded),
-  CategoryItem('Elektronik', Icons.tv_rounded),
-  CategoryItem('Furnitur', Icons.chair_rounded),
-  CategoryItem('Atap & Bangunan', Icons.roofing_rounded),
-  CategoryItem('Cat & Tembok', Icons.format_paint_rounded),
-  CategoryItem('Lainnya', Icons.grid_view_rounded),
-];
+/// Kunci ikon dari server (`categories.icon`) -> ikon Material. Kunci tak dikenal memakai ikon umum.
+IconData iconForKey(String key) {
+  switch (key) {
+    case 'ac_unit':
+      return Icons.ac_unit_rounded;
+    case 'tv':
+      return Icons.tv_rounded;
+    case 'bolt':
+      return Icons.bolt_rounded;
+    case 'plumbing':
+      return Icons.plumbing_rounded;
+    case 'roofing':
+      return Icons.roofing_rounded;
+    case 'format_paint':
+      return Icons.format_paint_rounded;
+    case 'chair':
+      return Icons.chair_rounded;
+    default:
+      return Icons.grid_view_rounded;
+  }
+}
 
 /// Tiga layanan terlaris dari katalog di server.
 List<ServiceItem> get popularServices {

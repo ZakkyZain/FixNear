@@ -237,7 +237,7 @@ class OrderStore {
       final previous = {for (final o in orders.value) o.id: o};
       orders.value = [
         for (final j in data['orders'] as List)
-          OrderRecord.fromJson(j as Map<String, dynamic>, previous: previous[(j as Map<String, dynamic>)['code']]),
+          OrderRecord.fromJson(j as Map<String, dynamic>, previous: previous[(j)['code']]),
       ];
     } on ApiException {
       // diabaikan; dicoba lagi pada putaran berikutnya

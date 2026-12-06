@@ -12,6 +12,8 @@ class TrackingUpdate {
     required this.remainingSeconds,
     required this.progress,
     required this.arrived,
+    this.route,
+    this.live = true,
   });
 
   final LatLng position;
@@ -19,6 +21,12 @@ class TrackingUpdate {
   final int remainingSeconds;
   final double progress;
   final bool arrived;
+
+  /// Rute terbaru kalau berubah sejak update sebelumnya (teknisi menyimpang atau baru mulai jalan).
+  final RouteInfo? route;
+
+  /// False bila teknisi belum membagikan GPS-nya (posisi hanya perkiraan dari profilnya).
+  final bool live;
 }
 
 abstract class TrackingService {

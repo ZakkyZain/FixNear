@@ -4,7 +4,9 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/format.dart';
 import '../../../../shared/widgets/app_widgets.dart';
 import '../../../../shared/widgets/order_widgets.dart';
+import '../../../chat/presentation/pages/chat_room_page.dart';
 import '../../domain/models/job.dart';
+import 'tech_route_page.dart';
 
 class TechJobDetailPage extends StatelessWidget {
   const TechJobDetailPage({super.key, required this.jobId});
@@ -106,6 +108,28 @@ class TechJobDetailPage extends StatelessWidget {
                     ],
                   ),
                 ),
+                if (j.status != JobStatus.incoming && j.status != JobStatus.done) ...[
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlineAppButton(
+                          label: 'Peta & rute',
+                          onPressed: () => Navigator.of(context).push(
+                            MaterialPageRoute(builder: (_) => TechRoutePage(jobId: j.id)),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: OutlineAppButton(
+                          label: 'Chat pelanggan',
+                          onPressed: () => openChatWithUser(context, j.customerId),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
                 const SizedBox(height: 16),
                 AppCard(
                   child: SummaryRow(label: 'Estimasi upah', value: rupiah(j.fee), bold: true),

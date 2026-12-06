@@ -1,12 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:latlong2/latlong.dart';
 
+import '../../../../core/state/user_location.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/format.dart';
 import '../../../../shared/widgets/app_widgets.dart';
+import '../../../../shared/widgets/map_preview.dart';
 import '../../../../shared/widgets/user_avatar.dart';
 import '../../../auth/data/auth_service.dart';
 import '../../../auth/presentation/pages/account_fields.dart';
+import '../../../tracking/data/location_service.dart';
+import '../../../tracking/domain/models/place.dart';
+import '../../../tracking/presentation/pages/location_picker_page.dart';
 
 class EditProfilePage extends StatefulWidget {
   const EditProfilePage({super.key});
@@ -36,9 +42,12 @@ class _EditProfilePageState extends State<EditProfilePage> {
   final _address = TextEditingController();
   final _area = TextEditingController();
   String? _category;
+  PickedPlace? _picked;
+  bool _locating = false;
 
   late final bool _isTechnician;
   bool _loadingProfile = false;
+  String? _loadError;
   bool _saving = false;
   bool _uploading = false;
 
@@ -51,11 +60,9 @@ class _EditProfilePageState extends State<EditProfilePage> {
     _wa.text = user.whatsapp.startsWith('62') ? user.whatsapp.substring(2) : user.whatsapp;
     if (_isTechnician) {
       final profile = AuthSession.technician;
-      if (profile != null) {
-        _fill(profile);
-      } else {
-        _loadProfile();
-      }
+      if (profile != null) _fill(profile);
+      // Selalu ambil data terbaru dari server; data sesi bisa kosong atau usang.
+      _loadProfile(silent: profile != null);
     }
   }
 
@@ -74,20 +81,68 @@ class _EditProfilePageState extends State<EditProfilePage> {
     _address.text = t.address;
     _area.text = t.area;
     _category = _categories.contains(t.category) ? t.category : null;
+    final lat = t.latitude, lng = t.longitude;
+    _picked = (lat == null || lng == null)
+        ? null
+        : PickedPlace(position: LatLng(lat, lng), address: t.address, area: t.area);
   }
 
-  Future<void> _loadProfile() async {
-    setState(() => _loadingProfile = true);
+  Future<void> _loadProfile({bool silent = false}) async {
+    if (!silent) setState(() => _loadingProfile = true);
     try {
       await AuthService.fetchMe();
       if (!mounted) return;
       final profile = AuthSession.technician;
-      if (profile != null) _fill(profile);
+      setState(() {
+        if (profile != null) {
+          _fill(profile);
+          _loadError = null;
+        } else if (!silent) {
+          _loadError = 'Profil teknisi tidak ditemukan di server.';
+        }
+      });
     } on AuthException catch (e) {
-      if (mounted) _toast(e.message);
+      if (mounted && !silent) setState(() => _loadError = e.message);
+    } catch (e) {
+      if (mounted && !silent) setState(() => _loadError = 'Data profil gagal dimuat ($e).');
     } finally {
-      if (mounted) setState(() => _loadingProfile = false);
+      if (mounted && !silent) setState(() => _loadingProfile = false);
     }
+  }
+
+  void _apply(PickedPlace place) {
+    setState(() {
+      _picked = place;
+      _address.text = place.address;
+      if (place.area != null && place.area!.trim().isNotEmpty) _area.text = place.area!;
+      _locating = false;
+    });
+  }
+
+  Future<void> _useMyLocation() async {
+    setState(() => _locating = true);
+    final result = await LocationService.current();
+    if (!mounted) return;
+    if (!result.ok) {
+      setState(() => _locating = false);
+      _toast(result.message);
+      return;
+    }
+    final place = await LocationService.reverse(result.position!);
+    if (!mounted) return;
+    _apply(place);
+  }
+
+  Future<void> _openPicker() async {
+    final place = await Navigator.of(context).push<PickedPlace>(
+      MaterialPageRoute(
+        builder: (_) => LocationPickerPage(
+          title: 'Lokasi usaha anda',
+          initial: _picked?.position ?? userLocation.value.position,
+        ),
+      ),
+    );
+    if (place != null && mounted) _apply(place);
   }
 
   void _toast(String message) {
@@ -126,6 +181,8 @@ class _EditProfilePageState extends State<EditProfilePage> {
         rateFrom: _isTechnician ? _rate.text.trim() : null,
         address: _isTechnician ? _address.text.trim() : null,
         area: _isTechnician ? _area.text.trim() : null,
+        latitude: _isTechnician ? _picked?.position.latitude : null,
+        longitude: _isTechnician ? _picked?.position.longitude : null,
       );
       if (!mounted) return;
       Navigator.of(context).pop();
@@ -179,6 +236,12 @@ class _EditProfilePageState extends State<EditProfilePage> {
     );
   }
 
+  static final _linkStyle = TextButton.styleFrom(
+    foregroundColor: AppColors.tealDark,
+    minimumSize: const Size(44, 44),
+    textStyle: AppText.body(13, weight: FontWeight.w700),
+  );
+
   Widget _businessFields() {
     if (_loadingProfile) {
       return const Padding(
@@ -191,6 +254,23 @@ class _EditProfilePageState extends State<EditProfilePage> {
       children: [
         const SizedBox(height: 28),
         Text('Data usaha', style: AppText.body(15, weight: FontWeight.w700)),
+        if (_loadError != null) ...[
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: AppColors.bg,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: AppColors.danger),
+            ),
+            child: Row(
+              children: [
+                Expanded(child: Text(_loadError!, style: AppText.body(12, color: AppColors.danger))),
+                TextButton(onPressed: _loadProfile, child: const Text('Coba lagi')),
+              ],
+            ),
+          ),
+        ],
         const SizedBox(height: 14),
         AppField(
           label: 'Nama usaha',
@@ -204,7 +284,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
         Text('Kategori keahlian', style: AppText.body(12, weight: FontWeight.w700)),
         const SizedBox(height: 6),
         DropdownButtonFormField<String>(
-          value: _category,
+          initialValue: _category,
           isExpanded: true,
           hint: Text('Pilih kategori', style: AppText.body(14, color: AppColors.mute)),
           icon: const Icon(Icons.keyboard_arrow_down_rounded),
@@ -254,6 +334,43 @@ class _EditProfilePageState extends State<EditProfilePage> {
           controller: _address,
           lines: 3,
           validator: (v) => Validators.required(v, 'Alamat'),
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 4,
+          children: [
+            TextButton.icon(
+              onPressed: _locating ? null : _useMyLocation,
+              icon: _locating
+                  ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                  : const Icon(Icons.my_location_rounded, size: 18),
+              label: Text(_locating ? 'Mencari lokasi…' : 'Gunakan lokasi saya'),
+              style: _linkStyle,
+            ),
+            TextButton.icon(
+              onPressed: _openPicker,
+              icon: const Icon(Icons.map_outlined, size: 18),
+              label: const Text('Pilih di peta'),
+              style: _linkStyle,
+            ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        MapPreview(
+          key: ValueKey(_picked?.position),
+          position: _picked?.position ?? userLocation.value.position,
+          height: 140,
+          onTap: _openPicker,
+        ),
+        Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Text(
+            _picked == null
+                ? 'Ketuk peta untuk memilih titik lokasi.'
+                : 'Titik lokasi tersimpan. Ketuk peta untuk mengubah.',
+            style: AppText.body(12, color: AppColors.mute),
+          ),
         ),
         const SizedBox(height: 16),
         AppField(

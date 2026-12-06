@@ -4,6 +4,8 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/format.dart';
 import '../../../../shared/widgets/app_widgets.dart';
 import '../../../auth/data/auth_service.dart';
+import '../../../home/data/notification_store.dart';
+import '../../../home/presentation/pages/notifications_page.dart';
 import '../../domain/models/job.dart';
 import '../widgets/job_card.dart';
 import 'tech_job_detail_page.dart';
@@ -39,11 +41,17 @@ class _TechHomePageState extends State<TechHomePage> {
         valueListenable: TechJobStore.jobs,
         builder: (context, jobs, _) {
           final incoming = jobs.where((j) => j.status == JobStatus.incoming).toList();
-          final doneCount = jobs.where((j) => j.status == JobStatus.done).length;
-          final earned = jobs
-              .where((j) => j.status == JobStatus.done)
-              .fold<int>(0, (sum, j) => sum + j.fee);
 
+          return ValueListenableBuilder<TechStats?>(
+            valueListenable: TechJobStore.stats,
+            builder: (context, stats, _) => _body(context, incoming, stats),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _body(BuildContext context, List<TechJob> incoming, TechStats? stats) {
           return ListView(
             padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
             children: [
@@ -64,9 +72,24 @@ class _TechHomePageState extends State<TechHomePage> {
                       ],
                     ),
                   ),
+                  ValueListenableBuilder<List<NotificationItem>>(
+                    valueListenable: NotificationStore.items,
+                    builder: (context, _, __) => IconButton(
+                      tooltip: 'Notifikasi',
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute(builder: (_) => const NotificationsPage()),
+                      ),
+                      icon: Badge(
+                        isLabelVisible: NotificationStore.unreadCount > 0,
+                        backgroundColor: AppColors.orange,
+                        smallSize: 8,
+                        child: const Icon(Icons.notifications_none_rounded),
+                      ),
+                    ),
+                  ),
                   Switch(
                     value: _online,
-                    activeColor: AppColors.teal,
+                    activeThumbColor: AppColors.teal,
                     onChanged: _toggleOnline,
                   ),
                 ],
@@ -103,7 +126,7 @@ class _TechHomePageState extends State<TechHomePage> {
                         children: [
                           Text('Selesai hari ini', style: AppText.body(12, color: AppColors.mute)),
                           const SizedBox(height: 4),
-                          Text('$doneCount job', style: AppText.display(20, weight: FontWeight.w700)),
+                          Text(stats == null ? '-' : '${stats.todayCount} job', style: AppText.display(20, weight: FontWeight.w700)),
                         ],
                       ),
                     ),
@@ -114,10 +137,10 @@ class _TechHomePageState extends State<TechHomePage> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Pendapatan', style: AppText.body(12, color: AppColors.mute)),
+                          Text('Pendapatan hari ini', style: AppText.body(12, color: AppColors.mute)),
                           const SizedBox(height: 4),
                           Text(
-                            rupiahShort(earned),
+                            stats == null ? '-' : rupiahShort(stats.today),
                             style: AppText.display(20, weight: FontWeight.w700, color: AppColors.tealDark),
                           ),
                         ],
@@ -154,8 +177,5 @@ class _TechHomePageState extends State<TechHomePage> {
                 ],
             ],
           );
-        },
-      ),
-    );
   }
 }

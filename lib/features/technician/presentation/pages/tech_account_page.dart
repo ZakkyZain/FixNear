@@ -6,6 +6,8 @@ import '../../../../shared/widgets/app_widgets.dart';
 import '../../../../shared/widgets/user_avatar.dart';
 import '../../../account/presentation/pages/edit_profile_page.dart';
 import '../../../auth/data/auth_service.dart';
+import '../../domain/models/job.dart';
+import 'tech_reviews_page.dart';
 
 class TechAccountPage extends StatelessWidget {
   const TechAccountPage({super.key, required this.onLogout});
@@ -60,6 +62,39 @@ class TechAccountPage extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 24),
+                  ValueListenableBuilder<TechStats?>(
+                    valueListenable: TechJobStore.stats,
+                    builder: (context, stats, _) => AppCard(
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute(builder: (_) => const TechReviewsPage()),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.star_rounded, color: AppColors.orange),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text('Rating & ulasan', style: AppText.body(14, weight: FontWeight.w700)),
+                                const SizedBox(height: 2),
+                                Text(
+                                  stats == null
+                                      ? '-'
+                                      : stats.rating == null
+                                          ? 'Belum ada ulasan · ${stats.doneCount} pekerjaan selesai'
+                                          : '${stats.rating!.toStringAsFixed(1)} · ${stats.reviewsCount} ulasan · ${stats.doneCount} pekerjaan selesai',
+                                  style: AppText.body(13, color: AppColors.mute),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const Icon(Icons.chevron_right_rounded, color: AppColors.mute),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
                   AppCard(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,

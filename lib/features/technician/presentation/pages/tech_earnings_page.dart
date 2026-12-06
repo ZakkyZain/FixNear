@@ -15,9 +15,16 @@ class TechEarningsPage extends StatelessWidget {
       bottom: false,
       child: ValueListenableBuilder<List<TechJob>>(
         valueListenable: TechJobStore.jobs,
-        builder: (context, jobs, _) {
+        builder: (context, jobs, _) => ValueListenableBuilder<TechStats?>(
+          valueListenable: TechJobStore.stats,
+          builder: (context, stats, _) => _body(jobs, stats),
+        ),
+      ),
+    );
+  }
+
+  Widget _body(List<TechJob> jobs, TechStats? stats) {
           final doneJobs = jobs.where((j) => j.status == JobStatus.done).toList();
-          final total = doneJobs.fold<int>(0, (sum, j) => sum + j.fee);
 
           return ListView(
             padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
@@ -31,19 +38,23 @@ class TechEarningsPage extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Saldo tersedia', style: AppText.body(12, color: AppColors.onDarkMute)),
+                    Text('Total pendapatan', style: AppText.body(12, color: AppColors.onDarkMute)),
                     const SizedBox(height: 6),
-                    Text(rupiah(total), style: AppText.display(26, color: Colors.white)),
-                    const SizedBox(height: 14),
-                    PrimaryButton(
-                      label: 'Tarik dana',
-                      height: 42,
-                      background: AppColors.orange,
-                      foreground: AppColors.ink,
-                      onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Penarikan dana belum dihubungkan')),
-                      ),
-                    ),
+                    Text(stats == null ? '-' : rupiah(stats.balance), style: AppText.display(26, color: Colors.white)),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+              AppCard(
+                child: Column(
+                  children: [
+                    SummaryRow(label: 'Hari ini', value: stats == null ? '-' : rupiah(stats.today)),
+                    const SizedBox(height: 8),
+                    SummaryRow(label: '7 hari terakhir', value: stats == null ? '-' : rupiah(stats.week)),
+                    const SizedBox(height: 8),
+                    SummaryRow(label: 'Bulan ini', value: stats == null ? '-' : rupiah(stats.month)),
+                    const SizedBox(height: 8),
+                    SummaryRow(label: 'Pekerjaan selesai', value: stats == null ? '-' : '${stats.doneCount}'),
                   ],
                 ),
               ),
@@ -66,8 +77,5 @@ class TechEarningsPage extends StatelessWidget {
                 ],
             ],
           );
-        },
-      ),
-    );
   }
 }

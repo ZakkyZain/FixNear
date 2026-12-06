@@ -13,14 +13,58 @@ import 'subpage_data.dart';
 class CatalogStore {
   static final ValueNotifier<List<ServiceEntry>> services = ValueNotifier<List<ServiceEntry>>([]);
   static final ValueNotifier<List<NearbyTechnician>> nearby = ValueNotifier<List<NearbyTechnician>>([]);
+  static final ValueNotifier<List<CategoryGroup>> categoryGroups = ValueNotifier<List<CategoryGroup>>([]);
+  static final ValueNotifier<List<PromoEntry>> promos = ValueNotifier<List<PromoEntry>>([]);
+
+  /// Semua kategori dari server, urut sesuai grup.
+  static List<CategoryItem> get categories => [for (final g in categoryGroups.value) ...g.items];
+
+  /// True bila beranda belum punya data dari server (belum terhubung atau gagal dimuat).
+  static bool get isEmpty => services.value.isEmpty && categoryGroups.value.isEmpty;
 
   static void clear() {
     services.value = [];
     nearby.value = [];
+    categoryGroups.value = [];
+    promos.value = [];
   }
 
   static Future<void> loadAll({bool quiet = false}) async {
-    await Future.wait([loadServices(quiet: quiet), loadNearby(quiet: quiet)]);
+    await Future.wait([
+      loadServices(quiet: quiet),
+      loadNearby(quiet: quiet),
+      loadCategories(quiet: quiet),
+      loadPromos(quiet: quiet),
+    ]);
+  }
+
+  static Future<void> loadCategories({bool quiet = false}) async {
+    try {
+      final data = await ApiClient.get('/categories');
+      categoryGroups.value = [
+        for (final g in data['groups'] as List)
+          CategoryGroup(
+            g['title'] as String,
+            [
+              for (final c in g['items'] as List)
+                CategoryItem(c['name'] as String, iconForKey(c['icon'] as String)),
+            ],
+          ),
+      ];
+    } on ApiException catch (e) {
+      if (!quiet) showToast(e.message);
+    }
+  }
+
+  static Future<void> loadPromos({bool quiet = false}) async {
+    try {
+      final data = await ApiClient.get('/promos');
+      promos.value = [
+        for (final p in data['promos'] as List) PromoEntry.fromJson(p as Map<String, dynamic>),
+      ];
+    } on ApiException catch (e) {
+      if (!quiet) showToast(e.message);
+    }
   }
 
   static Future<void> loadServices({bool quiet = false}) async {

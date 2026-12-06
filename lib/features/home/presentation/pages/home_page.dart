@@ -15,6 +15,7 @@ import 'service_detail_page.dart';
 import 'service_list_page.dart';
 import 'technician_profile_page.dart';
 import '../../data/catalog_store.dart';
+import '../../data/notification_store.dart';
 
 void _open(BuildContext context, Widget page) {
   Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
@@ -53,7 +54,6 @@ class HomePage extends StatelessWidget {
             },
           ),
           const _PromoCard(),
-          const SizedBox(height: 20),
           SectionHeader(
             title: 'Kategori layanan',
             action: 'Semua',
@@ -85,9 +85,19 @@ class HomePage extends StatelessWidget {
           const SizedBox(height: 4),
           ValueListenableBuilder<List<ServiceEntry>>(
             valueListenable: CatalogStore.services,
-            builder: (context, _, __) => Column(
-              children: [for (final s in popularServices) _ServiceRow(item: s)],
-            ),
+            builder: (context, _, __) {
+              final list = popularServices;
+              if (list.isEmpty) {
+                return Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  child: Text(
+                    'Layanan belum tersedia. Periksa koneksi ke server.',
+                    style: AppText.body(13, color: AppColors.mute),
+                  ),
+                );
+              }
+              return Column(children: [for (final s in list) _ServiceRow(item: s)]);
+            },
           ),
         ],
       ),
@@ -167,13 +177,18 @@ class _TopBar extends StatelessWidget {
                     Positioned(
                       top: 10,
                       right: 11,
-                      child: Container(
-                        width: 8,
-                        height: 8,
-                        decoration: const BoxDecoration(
-                          color: AppColors.orange,
-                          shape: BoxShape.circle,
-                        ),
+                      child: ValueListenableBuilder<List<NotificationItem>>(
+                        valueListenable: NotificationStore.items,
+                        builder: (context, _, __) => NotificationStore.unreadCount == 0
+                            ? const SizedBox.shrink()
+                            : Container(
+                                width: 8,
+                                height: 8,
+                                decoration: const BoxDecoration(
+                                  color: AppColors.orange,
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
                       ),
                     ),
                   ],
@@ -291,34 +306,62 @@ class _PromoCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return AppCard(
-      padding: EdgeInsets.zero,
-      onTap: () {},
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const ImageSlot(height: 88, radius: 0),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            child: Row(
+    return ValueListenableBuilder<List<PromoEntry>>(
+      valueListenable: CatalogStore.promos,
+      builder: (context, promos, _) {
+        if (promos.isEmpty) return const SizedBox.shrink();
+        final promo = promos.first;
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 20),
+          child: AppCard(
+            padding: EdgeInsets.zero,
+            onTap: () {
+              final slug = promo.serviceSlug;
+              if (slug == null) return;
+              for (final s in CatalogStore.services.value) {
+                if (s.slug == slug) {
+                  _open(context, ServiceDetailPage(service: s));
+                  return;
+                }
+              }
+            },
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Expanded(
-                  child: Text(
-                    'Servis AC sebelum musim panas',
-                    style: AppText.body(14, weight: FontWeight.w700, height: 1.3),
+                if (promo.imageUrl != null)
+                  Image.network(
+                    promo.imageUrl!,
+                    height: 88,
+                    width: double.infinity,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => const ImageSlot(height: 88, radius: 0),
+                  )
+                else
+                  const ImageSlot(height: 88, radius: 0),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          promo.title,
+                          style: AppText.body(14, weight: FontWeight.w700, height: 1.3),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Text(
+                        '${promo.cta} →',
+                        style: AppText.body(13, weight: FontWeight.w700)
+                            .copyWith(decoration: TextDecoration.underline),
+                      ),
+                    ],
                   ),
-                ),
-                const SizedBox(width: 12),
-                Text(
-                  'Pesan →',
-                  style: AppText.body(13, weight: FontWeight.w700)
-                      .copyWith(decoration: TextDecoration.underline),
                 ),
               ],
             ),
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 }
@@ -328,6 +371,23 @@ class _CategoryGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return ValueListenableBuilder<List<CategoryGroup>>(
+      valueListenable: CatalogStore.categoryGroups,
+      builder: (context, _, __) => _grid(context),
+    );
+  }
+
+  Widget _grid(BuildContext context) {
+    final items = CatalogStore.categories;
+    if (items.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 16),
+        child: Text(
+          'Kategori belum tersedia. Periksa koneksi ke server.',
+          style: AppText.body(13, color: AppColors.mute),
+        ),
+      );
+    }
     return LayoutBuilder(
       builder: (context, constraints) {
         const gap = 10.0;
@@ -336,7 +396,7 @@ class _CategoryGrid extends StatelessWidget {
           spacing: gap,
           runSpacing: 14,
           children: [
-            for (final c in categories)
+            for (final c in [...items, const CategoryItem('Lainnya', Icons.grid_view_rounded)])
               SizedBox(
                 width: itemWidth,
                 child: InkWell(

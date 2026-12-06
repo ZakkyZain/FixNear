@@ -48,6 +48,8 @@ class TechnicianProfile {
     required this.rateFrom,
     required this.address,
     required this.area,
+    this.latitude,
+    this.longitude,
     this.online = true,
   });
 
@@ -58,6 +60,8 @@ class TechnicianProfile {
         rateFrom: j['rate_from'] as int,
         address: j['address'] as String,
         area: j['area'] as String,
+        latitude: (j['latitude'] as num?)?.toDouble(),
+        longitude: (j['longitude'] as num?)?.toDouble(),
         online: j['online'] as bool? ?? true,
       );
 
@@ -67,6 +71,10 @@ class TechnicianProfile {
   final int rateFrom;
   final String address;
   final String area;
+
+  /// Titik lokasi usaha (null kalau belum tersimpan).
+  final double? latitude;
+  final double? longitude;
   final bool online;
 }
 
@@ -160,7 +168,12 @@ class AuthService {
 
   /// Ambil data terbaru user yang login (dan profil usaha untuk teknisi).
   static Future<AuthUser> fetchMe() async {
-    return _applyMe(await _send('GET', '/me', auth: true));
+    // Lewat ApiClient (GET tanpa body), sama seperti pemanggilan lain yang terbukti jalan di browser.
+    try {
+      return _applyMe(await ApiClient.get('/me'));
+    } on ApiException catch (e) {
+      throw AuthException(e.message);
+    }
   }
 
   /// Ubah profil. Kolom usaha (businessName dst.) hanya dikirim untuk teknisi.
@@ -173,6 +186,8 @@ class AuthService {
     String? rateFrom,
     String? address,
     String? area,
+    double? latitude,
+    double? longitude,
   }) async {
     final data = await _send('PUT', '/me', auth: true, body: {
       'name': name,
@@ -183,6 +198,7 @@ class AuthService {
       if (rateFrom != null) 'rate_from': rateFrom,
       if (address != null) 'address': address,
       if (area != null) 'area': area,
+      if (latitude != null && longitude != null) ...{'latitude': latitude, 'longitude': longitude},
     });
     return _applyMe(data);
   }

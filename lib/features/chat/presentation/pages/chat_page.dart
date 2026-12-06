@@ -2,13 +2,16 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/format.dart';
-import '../../../../shared/widgets/app_widgets.dart';
+import '../../../../shared/widgets/user_avatar.dart';
 import '../../domain/models/chat.dart';
 import 'chat_room_page.dart';
 import 'help_center_page.dart';
 
 class ChatPage extends StatefulWidget {
-  const ChatPage({super.key});
+  const ChatPage({super.key, this.showHelp = true});
+
+  /// Tombol "Pusat bantuan" hanya untuk pelanggan.
+  final bool showHelp;
 
   @override
   State<ChatPage> createState() => _ChatPageState();
@@ -29,7 +32,7 @@ class _ChatPageState extends State<ChatPage> {
               : threads
                   .where((t) =>
                       t.name.toLowerCase().contains(_query) ||
-                      t.lastMessage.text.toLowerCase().contains(_query))
+                      (t.lastText ?? '').toLowerCase().contains(_query))
                   .toList();
 
           return ListView(
@@ -38,7 +41,8 @@ class _ChatPageState extends State<ChatPage> {
               Row(
                 children: [
                   Expanded(child: Text('Chat', style: AppText.display(28, height: 1.1, spacing: -0.6))),
-                  TextButton(
+                  if (widget.showHelp)
+                    TextButton(
                     onPressed: () => Navigator.of(context).push(
                       MaterialPageRoute(builder: (_) => const HelpCenterPage()),
                     ),
@@ -57,7 +61,7 @@ class _ChatPageState extends State<ChatPage> {
                 onChanged: (v) => setState(() => _query = v.trim().toLowerCase()),
                 style: AppText.body(14),
                 decoration: InputDecoration(
-                  hintText: 'Cari pesan atau teknisi',
+                  hintText: widget.showHelp ? 'Cari pesan atau teknisi' : 'Cari pesan atau pelanggan',
                   hintStyle: AppText.body(14, color: AppColors.mute),
                   prefixIcon: const Icon(Icons.search_rounded, size: 20, color: AppColors.mute),
                   filled: true,
@@ -78,7 +82,13 @@ class _ChatPageState extends State<ChatPage> {
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 32),
                   child: Center(
-                    child: Text('Percakapan tidak ditemukan.', style: AppText.body(13, color: AppColors.mute)),
+                    child: Text(
+                      threads.isEmpty
+                          ? 'Belum ada percakapan. Chat dibuka setelah teknisi menerima pesanan.'
+                          : 'Percakapan tidak ditemukan.',
+                      textAlign: TextAlign.center,
+                      style: AppText.body(13, color: AppColors.mute),
+                    ),
                   ),
                 )
               else
@@ -105,7 +115,7 @@ class _ThreadRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final last = thread.lastMessage;
+    final lastTime = thread.lastTime;
     return InkWell(
       onTap: onTap,
       child: Container(
@@ -113,7 +123,7 @@ class _ThreadRow extends StatelessWidget {
         decoration: const BoxDecoration(border: Border(top: BorderSide(color: AppColors.line))),
         child: Row(
           children: [
-            const ImageSlot(width: 48, height: 48, radius: 24),
+            UserAvatar(size: 48, radius: 24, url: thread.photoUrl),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
@@ -131,7 +141,7 @@ class _ThreadRow extends StatelessWidget {
                       ),
                       const SizedBox(width: 8),
                       Text(
-                        listTime(last.time),
+                        lastTime == null ? '' : listTime(lastTime),
                         style: AppText.body(
                           11,
                           weight: thread.unread > 0 ? FontWeight.w700 : FontWeight.w500,
@@ -145,7 +155,7 @@ class _ThreadRow extends StatelessWidget {
                     children: [
                       Expanded(
                         child: Text(
-                          last.text,
+                          thread.lastText ?? thread.subtitle,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: AppText.body(

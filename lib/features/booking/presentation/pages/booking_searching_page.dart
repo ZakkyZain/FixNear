@@ -151,8 +151,8 @@ class _BookingSearchingPageState extends State<BookingSearchingPage>
                             urlTemplate: AppConfig.tileUrl,
                             userAgentPackageName: AppConfig.packageName,
                           ),
-                          SimpleAttributionWidget(
-                            source: const Text('OpenStreetMap contributors'),
+                          const SimpleAttributionWidget(
+                            source: Text('OpenStreetMap contributors'),
                             alignment: Alignment.bottomLeft,
                           ),
                         ],

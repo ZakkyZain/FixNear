@@ -77,9 +77,9 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
         SnackBar(
           content: Text(result.message),
           action: result.failure == LocationFailure.deniedForever
-              ? SnackBarAction(label: 'Pengaturan', onPressed: Geolocator.openAppSettings)
+              ? const SnackBarAction(label: 'Pengaturan', onPressed: Geolocator.openAppSettings)
               : result.failure == LocationFailure.serviceOff
-                  ? SnackBarAction(label: 'Aktifkan', onPressed: Geolocator.openLocationSettings)
+                  ? const SnackBarAction(label: 'Aktifkan', onPressed: Geolocator.openLocationSettings)
                   : null,
         ),
       );
@@ -154,8 +154,8 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
                           ),
                         ],
                       ),
-                    SimpleAttributionWidget(
-                      source: const Text('OpenStreetMap contributors'),
+                    const SimpleAttributionWidget(
+                      source: Text('OpenStreetMap contributors'),
                       alignment: Alignment.bottomLeft,
                     ),
                   ],

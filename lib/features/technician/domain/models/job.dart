@@ -1,8 +1,10 @@
 import 'package:flutter/foundation.dart';
+import 'package:latlong2/latlong.dart';
 
 import '../../../../core/api/api_client.dart';
 import '../../../../core/ui/messenger.dart';
 import '../../../../core/utils/geo.dart';
+import '../../data/location_publisher.dart';
 
 enum JobStatus { incoming, accepted, onTheWay, working, done }
 
@@ -26,6 +28,7 @@ JobStatus? _jobStatusFromApi(String s) {
 class TechJob {
   TechJob({
     required this.id,
+    required this.customerId,
     required this.customerName,
     required this.serviceName,
     required this.packageLabel,
@@ -34,6 +37,7 @@ class TechJob {
     required this.distance,
     required this.fee,
     required this.status,
+    required this.destination,
     this.notes = '',
     this.photosCount = 0,
   });
@@ -47,6 +51,7 @@ class TechJob {
     final landmark = (addr['landmark'] as String?) ?? '';
     return TechJob(
       id: j['code'] as String,
+      customerId: j['customer_id'] == null ? '' : '${j['customer_id']}',
       customerName: j['customer_name'] as String,
       serviceName: service['name'] as String,
       packageLabel: j['package'] as String,
@@ -55,12 +60,16 @@ class TechJob {
       distance: formatDistance((((j['distance_km'] as num?) ?? 0) * 1000).round()),
       fee: j['fee'] as int,
       status: status,
+      destination: LatLng((addr['latitude'] as num).toDouble(), (addr['longitude'] as num).toDouble()),
       notes: j['notes'] as String? ?? '',
       photosCount: j['photos_count'] as int? ?? 0,
     );
   }
 
   final String id;
+
+  /// Id pengguna pelanggan (kosong bila belum boleh ditampilkan); dipakai membuka chat.
+  final String customerId;
   final String customerName;
   final String serviceName;
   final String packageLabel;
@@ -69,6 +78,9 @@ class TechJob {
   final String distance;
   final int fee;
   JobStatus status;
+
+  /// Koordinat alamat pelanggan (tujuan teknisi).
+  final LatLng destination;
   final String notes;
   final int photosCount;
 
@@ -88,8 +100,45 @@ class TechJob {
   }
 }
 
+/// Ringkasan pendapatan dan rating teknisi dari server (`GET /jobs/earnings`).
+class TechStats {
+  const TechStats({
+    required this.balance,
+    required this.doneCount,
+    required this.todayCount,
+    required this.today,
+    required this.week,
+    required this.month,
+    required this.reviewsCount,
+    this.rating,
+  });
+
+  factory TechStats.fromJson(Map<String, dynamic> j) => TechStats(
+        balance: (j['balance'] as num).toInt(),
+        doneCount: (j['done_count'] as num).toInt(),
+        todayCount: (j['today_count'] as num).toInt(),
+        today: (j['today'] as num).toInt(),
+        week: (j['week'] as num).toInt(),
+        month: (j['month'] as num).toInt(),
+        reviewsCount: (j['reviews_count'] as num).toInt(),
+        rating: (j['rating'] as num?)?.toDouble(),
+      );
+
+  final int balance;
+  final int doneCount;
+  final int todayCount;
+  final int today;
+  final int week;
+  final int month;
+  final int reviewsCount;
+  final double? rating;
+}
+
 class TechJobStore {
   static final ValueNotifier<List<TechJob>> jobs = ValueNotifier<List<TechJob>>([]);
+
+  /// Null selama belum berhasil dimuat dari server (halaman menampilkan "-", bukan angka karangan).
+  static final ValueNotifier<TechStats?> stats = ValueNotifier<TechStats?>(null);
 
   static TechJob? byId(String id) {
     for (final j in jobs.value) {
@@ -99,7 +148,9 @@ class TechJobStore {
   }
 
   static void clear() {
+    TechLocationPublisher.stop();
     jobs.value = [];
+    stats.value = null;
   }
 
   static List<TechJob> _parse(Map<String, dynamic> data) {
@@ -122,8 +173,14 @@ class TechJobStore {
       jobs.value = [
         for (final r in results) ..._parse(r),
       ];
+      TechLocationPublisher.sync(jobs.value);
     } on ApiException {
       // diabaikan; dicoba lagi pada putaran berikutnya
+    }
+    try {
+      stats.value = TechStats.fromJson(await ApiClient.get('/jobs/earnings'));
+    } on ApiException {
+      // angka lama tetap tampil
     }
   }
 

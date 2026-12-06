@@ -182,8 +182,8 @@ class _NearbyTechniciansPageState extends State<NearbyTechniciansPage> {
                         ),
                     ],
                   ),
-                  SimpleAttributionWidget(
-                    source: const Text('OpenStreetMap contributors'),
+                  const SimpleAttributionWidget(
+                    source: Text('OpenStreetMap contributors'),
                     alignment: Alignment.bottomLeft,
                   ),
                 ],

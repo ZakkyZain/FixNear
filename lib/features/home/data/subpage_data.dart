@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 
 import 'catalog_store.dart';
 import 'mock_data.dart';
@@ -9,19 +8,22 @@ class CategoryGroup {
   final List<CategoryItem> items;
 }
 
-const categoryGroups = <CategoryGroup>[
-  CategoryGroup('Perawatan & Pendingin', [
-    CategoryItem('Servis AC', Icons.ac_unit_rounded),
-    CategoryItem('Elektronik', Icons.tv_rounded),
-  ]),
-  CategoryGroup('Utilitas & Bangunan', [
-    CategoryItem('Listrik', Icons.bolt_rounded),
-    CategoryItem('Saluran Air', Icons.plumbing_rounded),
-    CategoryItem('Atap & Bangunan', Icons.roofing_rounded),
-    CategoryItem('Cat & Tembok', Icons.format_paint_rounded),
-    CategoryItem('Furnitur', Icons.chair_rounded),
-  ]),
-];
+/// Banner promo dari server (`GET /promos`).
+class PromoEntry {
+  const PromoEntry({required this.title, required this.cta, this.serviceSlug, this.imageUrl});
+
+  factory PromoEntry.fromJson(Map<String, dynamic> j) => PromoEntry(
+        title: j['title'] as String,
+        cta: j['cta_label'] as String,
+        serviceSlug: j['service_slug'] as String?,
+        imageUrl: j['image_url'] as String?,
+      );
+
+  final String title;
+  final String cta;
+  final String? serviceSlug;
+  final String? imageUrl;
+}
 
 class ServicePackage {
   const ServicePackage(this.label, this.note, this.addOn);
@@ -146,35 +148,3 @@ class NearbyTechnician {
   final int etaMinutes;
   final bool availableNow;
 }
-
-class NotificationItem {
-  NotificationItem({
-    required this.title,
-    required this.body,
-    required this.time,
-    required this.group,
-    required this.type,
-    required this.icon,
-    this.unread = false,
-  });
-
-  final String title;
-  final String body;
-  final String time;
-  final String group;
-  final String type;
-  final IconData icon;
-  bool unread;
-}
-
-List<NotificationItem> initialNotifications() => [
-      NotificationItem(
-        title: 'Diskon servis AC Rp 15.000',
-        body: 'Gunakan kode FIXHEMAT sebelum akhir bulan.',
-        time: '2 jam lalu',
-        group: 'Hari ini',
-        type: 'Promo',
-        icon: Icons.local_offer_outlined,
-        unread: true,
-      ),
-    ];

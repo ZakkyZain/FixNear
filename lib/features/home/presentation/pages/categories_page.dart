@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/app_widgets.dart';
+import '../../data/catalog_store.dart';
 import '../../data/mock_data.dart';
 import '../../data/subpage_data.dart';
 import 'service_list_page.dart';
@@ -18,8 +19,15 @@ class _CategoriesPageState extends State<CategoriesPage> {
 
   @override
   Widget build(BuildContext context) {
+    return ValueListenableBuilder<List<CategoryGroup>>(
+      valueListenable: CatalogStore.categoryGroups,
+      builder: (context, groupData, _) => _page(context, groupData),
+    );
+  }
+
+  Widget _page(BuildContext context, List<CategoryGroup> groupData) {
     final groups = <Widget>[];
-    for (final g in categoryGroups) {
+    for (final g in groupData) {
       final items = g.items.where((c) => c.label.toLowerCase().contains(_query)).toList();
       if (items.isEmpty) continue;
       groups.add(Text(g.title, style: AppText.display(18, weight: FontWeight.w700, spacing: -0.2)));

@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/utils/format.dart';
 import '../../../../shared/widgets/app_widgets.dart';
-import '../../data/subpage_data.dart';
+import '../../data/notification_store.dart';
 
 class NotificationsPage extends StatefulWidget {
   const NotificationsPage({super.key});
@@ -14,67 +15,70 @@ class NotificationsPage extends StatefulWidget {
 class _NotificationsPageState extends State<NotificationsPage> {
   static const _tabs = ['Semua', 'Pesanan', 'Promo'];
 
-  final List<NotificationItem> _items = initialNotifications();
   int _tab = 0;
 
-  bool get _hasUnread => _items.any((n) => n.unread);
-
-  List<NotificationItem> _forGroup(String group) =>
-      _items.where((n) => n.group == group && (_tab == 0 || n.type == _tabs[_tab])).toList();
-
-  void _markAllRead() => setState(() {
-        for (final n in _items) {
-          n.unread = false;
-        }
-      });
+  @override
+  void initState() {
+    super.initState();
+    NotificationStore.refresh();
+  }
 
   @override
   Widget build(BuildContext context) {
-    final children = <Widget>[];
-    for (final group in const ['Hari ini', 'Kemarin']) {
-      final list = _forGroup(group);
-      if (list.isEmpty) continue;
-      children.add(Padding(
-        padding: const EdgeInsets.only(top: 12, bottom: 4),
-        child: Text(group, style: AppText.body(12, weight: FontWeight.w700, color: AppColors.mute)),
-      ));
-      for (final n in list) {
-        children.add(_Row(item: n, onTap: () => setState(() => n.unread = false)));
-      }
-    }
+    return ValueListenableBuilder<List<NotificationItem>>(
+      valueListenable: NotificationStore.items,
+      builder: (context, items, _) {
+        final visible = items.where((n) => _tab == 0 || n.type == _tabs[_tab]).toList();
 
-    return Scaffold(
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
-          children: [
-            SubPageBar(
-              title: 'Notifikasi',
-              trailing: TextButton(
-                onPressed: _hasUnread ? _markAllRead : null,
-                style: TextButton.styleFrom(
-                  foregroundColor: AppColors.tealDark,
-                  minimumSize: const Size(44, 44),
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                  textStyle: AppText.body(12, weight: FontWeight.w700),
+        // Kelompokkan per hari, urutan mengikuti data (terbaru di atas).
+        final children = <Widget>[];
+        String? lastGroup;
+        for (final n in visible) {
+          final group = dayLabel(n.createdAt);
+          if (group != lastGroup) {
+            lastGroup = group;
+            children.add(Padding(
+              padding: const EdgeInsets.only(top: 12, bottom: 4),
+              child: Text(group, style: AppText.body(12, weight: FontWeight.w700, color: AppColors.mute)),
+            ));
+          }
+          children.add(_Row(item: n, onTap: () => NotificationStore.markRead(n)));
+        }
+
+        return Scaffold(
+          body: SafeArea(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+              children: [
+                SubPageBar(
+                  title: 'Notifikasi',
+                  trailing: TextButton(
+                    onPressed: NotificationStore.unreadCount > 0 ? NotificationStore.markAllRead : null,
+                    style: TextButton.styleFrom(
+                      foregroundColor: AppColors.tealDark,
+                      minimumSize: const Size(44, 44),
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      textStyle: AppText.body(12, weight: FontWeight.w700),
+                    ),
+                    child: const Text('Tandai dibaca'),
+                  ),
                 ),
-                child: const Text('Tandai dibaca'),
-              ),
+                const SizedBox(height: 16),
+                UnderlineTabs(labels: _tabs, index: _tab, onChanged: (i) => setState(() => _tab = i)),
+                if (children.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 40),
+                    child: Center(
+                      child: Text('Belum ada notifikasi.', style: AppText.body(13, color: AppColors.mute)),
+                    ),
+                  )
+                else
+                  ...children,
+              ],
             ),
-            const SizedBox(height: 16),
-            UnderlineTabs(labels: _tabs, index: _tab, onChanged: (i) => setState(() => _tab = i)),
-            if (children.isEmpty)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 40),
-                child: Center(
-                  child: Text('Belum ada notifikasi.', style: AppText.body(13, color: AppColors.mute)),
-                ),
-              )
-            else
-              ...children,
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     );
   }
 }
@@ -116,7 +120,7 @@ class _Row extends StatelessWidget {
                   const SizedBox(height: 2),
                   Text(item.body, style: AppText.body(12, color: AppColors.mute, height: 1.4)),
                   const SizedBox(height: 2),
-                  Text(item.time, style: AppText.body(11, color: AppColors.mute)),
+                  Text(clock(item.createdAt), style: AppText.body(11, color: AppColors.mute)),
                 ],
               ),
             ),

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
@@ -11,6 +12,7 @@ import '../../../../shared/widgets/app_widgets.dart';
 import '../../../chat/presentation/pages/chat_room_page.dart';
 import '../../../orders/domain/models/order.dart';
 import '../../data/directions_service.dart';
+import '../../data/live_tracking_service.dart';
 import '../../data/tracking_service.dart';
 import '../../domain/models/place.dart';
 
@@ -22,7 +24,7 @@ class TrackingPage extends StatefulWidget {
     this.orderId = 'FN-0001',
     this.technicianName = 'Budi S.',
     this.securityCode = '4821',
-    this.service = const SimulatedTrackingService(),
+    this.service = const LiveTrackingService(),
   });
 
   /// Alamat & koordinat tujuan pelanggan yang tersimpan (dari `orders`).
@@ -44,6 +46,7 @@ class _TrackingPageState extends State<TrackingPage> {
   final _map = MapController();
   bool _mapReady = false;
   bool _initialFitDone = false;
+  bool _liveRefitDone = false;
   RouteInfo? _route;
   TrackingUpdate? _update;
   StreamSubscription<TrackingUpdate>? _sub;
@@ -83,41 +86,48 @@ class _TrackingPageState extends State<TrackingPage> {
       return;
     }
 
-    // Prioritaskan koordinat teknisi yang tersimpan; jika belum ada, fallback ke offset dekat tujuan.
+    // Posisi teknisi hanya dari server (alamat usaha sebelum berangkat, GPS sesudahnya).
+    // Tidak ada posisi karangan: tanpa data, peta menunggu update pertama.
     final savedTech = widget.technicianStart;
-    final start = (savedTech != null && _isValidLatLng(savedTech))
-        ? savedTech
-        : LatLng(dest.latitude + 0.011, dest.longitude - 0.009);
+    final start = (savedTech != null && _isValidLatLng(savedTech)) ? savedTech : null;
 
     setState(() {
       _start = start;
       _errorMessage = null;
     });
 
-    final route = await DirectionsService.route(start, dest);
-    if (!mounted) return;
-
-    // Jika titik awal & tujuan sangat berdekatan, pastikan minimal ada 2 titik valid.
-    final safePoints = route.points.length >= 2 ? route.points : [start, dest];
-    final safeRoute = RouteInfo(
-      points: safePoints,
-      distanceMeters: route.distanceMeters,
-      durationSeconds: route.durationSeconds,
-      estimated: route.estimated,
-    );
-
-    setState(() => _route = safeRoute);
-    await _fitRoute(force: false);
+    var initial = const RouteInfo(points: [], distanceMeters: 0, durationSeconds: 0);
+    if (start != null) {
+      final route = await DirectionsService.route(start, dest);
+      if (!mounted) return;
+      initial = RouteInfo(
+        points: route.points.length >= 2 ? route.points : [start, dest],
+        distanceMeters: route.distanceMeters,
+        durationSeconds: route.durationSeconds,
+        estimated: route.estimated,
+      );
+      setState(() => _route = initial);
+      _fitRoute(force: false).catchError((Object e) => debugPrint('Fit rute gagal: $e'));
+    }
 
     await _sub?.cancel();
     _sub = widget.service
-        .track(orderId: widget.orderId, route: safeRoute)
-        .listen(_onUpdate);
+        .track(orderId: widget.orderId, route: initial)
+        .listen(_onUpdate, onError: (Object e) => debugPrint('Pelacakan berhenti: $e'));
   }
 
   void _onUpdate(TrackingUpdate u) {
     if (!mounted || !_isValidLatLng(u.position)) return;
-    setState(() => _update = u);
+    final newRoute = u.route;
+    setState(() {
+      _update = u;
+      if (newRoute != null) _route = newRoute;
+    });
+    // Pas-kan peta ke rute begitu rute pertama dari posisi teknisi di server masuk.
+    if (newRoute != null && !_liveRefitDone) {
+      _liveRefitDone = true;
+      _fitRoute(force: true);
+    }
     if (_follow && _mapReady) {
       _map.move(u.position, _map.camera.zoom);
     }
@@ -220,8 +230,8 @@ class _TrackingPageState extends State<TrackingPage> {
                         ],
                       ),
                     MarkerLayer(markers: markers),
-                    SimpleAttributionWidget(
-                      source: const Text('OpenStreetMap contributors'),
+                    const SimpleAttributionWidget(
+                      source: Text('OpenStreetMap contributors'),
                       alignment: Alignment.bottomLeft,
                     ),
                   ],
@@ -410,7 +420,9 @@ class _InfoPanel extends StatelessWidget {
                         Text(
                           arrived
                               ? 'Tunjukkan kode keamanan ke teknisi'
-                              : 'Estimasi jarak $distText',
+                              : (update != null && !update!.live)
+                                  ? 'Menunggu teknisi membagikan lokasi · $distText'
+                                  : 'Estimasi jarak $distText',
                           style: AppText.body(12, color: AppColors.mute),
                         ),
                         if (address.trim().isNotEmpty) ...[
