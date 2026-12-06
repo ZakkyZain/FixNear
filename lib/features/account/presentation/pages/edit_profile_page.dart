@@ -284,7 +284,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
         Text('Kategori keahlian', style: AppText.body(12, weight: FontWeight.w700)),
         const SizedBox(height: 6),
         DropdownButtonFormField<String>(
-          value: _category,
+          initialValue: _category,
           isExpanded: true,
           hint: Text('Pilih kategori', style: AppText.body(14, color: AppColors.mute)),
           icon: const Icon(Icons.keyboard_arrow_down_rounded),
