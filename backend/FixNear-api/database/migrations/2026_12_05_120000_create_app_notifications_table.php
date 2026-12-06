@@ -1,0 +1,31 @@
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    public function up(): void
+    {
+        // Bukan tabel "notifications" bawaan Laravel (uuid, dipakai trait Notifiable).
+        Schema::create('app_notifications', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('user_id')->constrained()->cascadeOnDelete();
+            $table->string('type', 20)->default('Pesanan');   // Pesanan | Promo | Sistem
+            $table->string('title', 120);
+            $table->string('body', 255);
+            $table->string('icon', 30)->default('notifications');   // kunci ikon yang dipetakan di Flutter
+            $table->string('order_code', 12)->nullable();
+            $table->dateTime('read_at')->nullable();
+            $table->timestamps();
+
+            $table->index(['user_id', 'id']);
+        });
+    }
+
+    public function down(): void
+    {
+        Schema::dropIfExists('app_notifications');
+    }
+};

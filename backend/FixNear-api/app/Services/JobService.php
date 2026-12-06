@@ -1,0 +1,187 @@
+<?php
+
+namespace App\Services;
+
+use App\Enums\OrderStatus;
+use App\Models\Order;
+use App\Models\Service;
+use App\Models\User;
+use App\Support\Geo;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+
+class JobService
+{
+    /** status tujuan => status asal yang diizinkan */
+    private const TRANSITIONS = [
+        'on_the_way' => 'scheduled',
+        'working' => 'on_the_way',
+        'done' => 'working',
+    ];
+
+    public function __construct(private TechnicianFinder $finder, private NotificationService $notifications) {}
+
+    /**
+     * Order "searching" yang boleh dilihat teknisi: ditugaskan kepadanya, atau belum ada teknisi,
+     * sekategori, dalam radius, dan belum pernah ditolaknya.
+     *
+     * @return Collection<int, Order>
+     */
+    public function incoming(User $tech): Collection
+    {
+        $p = $tech->technicianProfile;
+
+        return Order::query()->forDisplay()
+            ->where('status', OrderStatus::Searching->value)
+            ->whereHas('service.category', fn ($q) => $q->where('name', $p->category))
+            ->where(fn ($q) => $q->where('technician_id', $tech->id)->orWhereNull('technician_id'))
+            ->whereDoesntHave('declines', fn ($q) => $q->where('technician_id', $tech->id))
+            ->latest('id')->limit(100)->get()
+            ->filter(fn (Order $o) => $o->technician_id === $tech->id
+                || $this->distanceKm($tech, $o) <= (float) config('fixnear.match_radius_km'))
+            ->values();
+    }
+
+    /** Order milik teknisi ini, atau order masuk yang memang boleh dia lihat. Selain itu null. */
+    public function find(string $code, User $tech): ?Order
+    {
+        $order = Order::query()->forDisplay()->with('photos')->where('code', $code)->first();
+        if (! $order) {
+            return null;
+        }
+        if ($order->technician_id === $tech->id) {
+            return $order;
+        }
+        if ($order->status === OrderStatus::Searching && $order->technician_id === null
+            && $this->incoming($tech)->contains('id', $order->id)) {
+            return $order;
+        }
+
+        return null;
+    }
+
+    public function distanceKm(User $tech, Order $order): float
+    {
+        $p = $tech->technicianProfile;
+
+        return Geo::distanceKm($p->latitude, $p->longitude, $order->latitude, $order->longitude);
+    }
+
+    public function accept(User $tech, Order $order): void
+    {
+        $eta = $order->asap ? Geo::etaMinutes($this->distanceKm($tech, $order)) : null;
+
+        $affected = Order::whereKey($order->id)
+            ->where('status', OrderStatus::Searching->value)
+            ->where(fn ($q) => $q->whereNull('technician_id')->orWhere('technician_id', $tech->id))
+            ->update([
+                'technician_id' => $tech->id,
+                'status' => OrderStatus::Scheduled->value,
+                'eta_minutes' => $eta,
+            ]);
+
+        if ($affected === 0) {
+            abort(409, 'Pekerjaan sudah diambil teknisi lain atau dibatalkan');
+        }
+
+        $this->notifications->accepted($order->refresh());
+    }
+
+    /** Tolak job. Order dioper ke teknisi terdekat berikutnya, atau kembali ke antrean umum. */
+    public function decline(User $tech, Order $order): void
+    {
+        if ($order->status !== OrderStatus::Searching) {
+            abort(409, 'Pekerjaan yang sudah diterima tidak bisa ditolak');
+        }
+
+        DB::transaction(function () use ($tech, $order) {
+            DB::table('order_declines')->insertOrIgnore(['order_id' => $order->id, 'technician_id' => $tech->id]);
+            $skip = DB::table('order_declines')->where('order_id', $order->id)->pluck('technician_id')->all();
+
+            $category = $order->service->category->name;
+            $next = $this->finder
+                ->near($order->latitude, $order->longitude, $category, (float) config('fixnear.match_radius_km'))
+                ->first(fn (array $row) => ! in_array($row['user']->id, $skip, true) && $this->finder->isAvailable($row['user']))['user'] ?? null;
+
+            Order::whereKey($order->id)
+                ->where('status', OrderStatus::Searching->value)
+                ->update(['technician_id' => $next?->id, 'eta_minutes' => null]);
+
+            if ($next !== null) {
+                $this->notifications->newJob($order->refresh());
+            }
+        });
+    }
+
+    /** Maju ke status berikutnya; hanya boleh berurutan scheduled -> on_the_way -> working -> done. */
+    public function advance(User $tech, Order $order, string $to): void
+    {
+        $from = self::TRANSITIONS[$to];
+        $values = ['status' => $to];
+
+        if ($to === 'on_the_way') {
+            $values['eta_minutes'] = Geo::etaMinutes($this->distanceKm($tech, $order));
+        } elseif ($to === 'working') {
+            $values['eta_minutes'] = null;
+        } else {
+            $values['completed_at'] = now();
+            $values['warranty_until'] = now()->addDays($order->service->warranty_days)->toDateString();
+        }
+
+        DB::transaction(function () use ($tech, $order, $from, $to, $values) {
+            $affected = Order::whereKey($order->id)
+                ->where('technician_id', $tech->id)
+                ->where('status', $from)
+                ->update($values);
+
+            if ($affected === 0) {
+                $toLabel = OrderStatus::from($to)->jobLabel();
+                abort(409, "Status tidak bisa diubah ke {$toLabel} dari status {$order->status->jobLabel()}");
+            }
+            if ($to === 'on_the_way' || $to === 'done') {
+                // Buang posisi GPS lama supaya pelanggan tidak melihat posisi dari perjalanan sebelumnya.
+                $tech->technicianProfile()->update([
+                    'current_latitude' => null, 'current_longitude' => null, 'location_updated_at' => null,
+                ]);
+            }
+            if ($to === 'done') {
+                Service::whereKey($order->service_id)->increment('orders_count');
+            }
+        });
+
+        $this->notifications->statusChanged($order->refresh(), $to);
+    }
+
+    /** Simpan posisi GPS teknisi; hanya selama order masih berjalan (diterima sampai dikerjakan). */
+    public function updateLocation(User $tech, Order $order, float $lat, float $lng): void
+    {
+        if (! in_array($order->status, [OrderStatus::Scheduled, OrderStatus::OnTheWay, OrderStatus::Working], true)) {
+            abort(409, 'Lokasi hanya bisa dikirim untuk pekerjaan yang sedang berjalan');
+        }
+
+        $tech->technicianProfile()->update([
+            'current_latitude' => $lat,
+            'current_longitude' => $lng,
+            'location_updated_at' => now(),
+        ]);
+    }
+
+    /** Upah teknisi = harga layanan x unit (ongkos kirim dan biaya aplikasi tidak dihitung). */
+    public function earnings(User $tech): array
+    {
+        $done = Order::where('technician_id', $tech->id)->where('status', OrderStatus::Done->value);
+        $since = fn ($from) => (int) (clone $done)->where('completed_at', '>=', $from)->sum('subtotal');
+        $total = (int) (clone $done)->sum('subtotal');
+
+        return [
+            'balance' => $total,   // belum ada fitur tarik dana; saldo = total upah pekerjaan selesai
+            'done_count' => (clone $done)->count(),
+            'today_count' => (clone $done)->where('completed_at', '>=', now()->startOfDay())->count(),
+            'rating' => ($avg = $tech->reviewsReceived()->avg('rating')) === null ? null : round((float) $avg, 1),
+            'reviews_count' => $tech->reviewsReceived()->count(),
+            'today' => $since(now()->startOfDay()),
+            'week' => $since(now()->startOfDay()->subDays(6)),
+            'month' => $since(now()->startOfMonth()),
+        ];
+    }
+}
