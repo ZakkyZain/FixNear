@@ -78,7 +78,7 @@ List<LatLng> decodePolyline(String encoded) {
   final points = <LatLng>[];
   var index = 0, lat = 0, lng = 0;
   while (index < encoded.length) {
-    var shift = 0, result = 0, b;
+    var shift = 0, result = 0, b = 0;
     do {
       b = encoded.codeUnitAt(index++) - 63;
       result |= (b & 0x1f) << shift;
