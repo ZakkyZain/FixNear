@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../auth/data/auth_service.dart';
 import '../../../../core/state/user_location.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/app_widgets.dart';
@@ -117,7 +118,10 @@ class _TopBar extends StatelessWidget {
         ),
       ),
     );
-    if (place != null) userLocation.value = place;
+    if (place != null) {
+      userLocation.value = place;
+      AuthService.saveLocation(place);
+    }
   }
 
   @override

@@ -17,7 +17,7 @@ class LiveSync {
     stop();
     _technician = technician;
     _tick();
-    _timer = Timer.periodic(const Duration(seconds: 5), (_) => _tick());
+    _timer = Timer.periodic(const Duration(seconds: 3), (_) => _tick());
   }
 
   /// Berhenti dan kosongkan data sesi (dipanggil saat keluar atau berganti akun).

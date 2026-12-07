@@ -3,10 +3,13 @@ import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:http/http.dart' as http;
+import 'package:latlong2/latlong.dart';
 
 import '../../../core/api/api_client.dart';
 import '../../../core/config/app_config.dart';
 import '../../../core/state/live_sync.dart';
+import '../../../core/state/user_location.dart';
+import '../../tracking/domain/models/place.dart';
 
 class AuthUser {
   const AuthUser({
@@ -164,6 +167,7 @@ class AuthService {
     AuthSession.token = null;
     AuthSession.technicianNotifier.value = null;
     AuthSession.user = null;
+    userLocation.value = defaultUserLocation;
   }
 
   /// Ambil data terbaru user yang login (dan profil usaha untuk teknisi).
@@ -173,6 +177,20 @@ class AuthService {
       return _applyMe(await ApiClient.get('/me'));
     } on ApiException catch (e) {
       throw AuthException(e.message);
+    }
+  }
+
+  /// Simpan alamat "Teknisi datang ke" pelanggan di server supaya tidak hilang saat login ulang.
+  static Future<void> saveLocation(PickedPlace place) async {
+    try {
+      await ApiClient.put('/me/location', body: {
+        'address': place.address,
+        'area': place.area,
+        'latitude': place.position.latitude,
+        'longitude': place.position.longitude,
+      });
+    } on ApiException {
+      // alamat tetap dipakai di aplikasi; tersimpan saat dipilih lagi
     }
   }
 
@@ -213,12 +231,10 @@ class AuthService {
   /// Gagal memuatnya tidak menghalangi masuk (dimuat ulang saat halaman edit profil dibuka).
   static Future<AuthUser> _startSessionWithProfile(Map<String, dynamic> data) async {
     final user = _startSession(data);
-    if (user.isTechnician) {
-      try {
-        await fetchMe();
-      } on AuthException {
-        // diabaikan
-      }
+    try {
+      await fetchMe();
+    } on AuthException {
+      // diabaikan
     }
     return user;
   }
@@ -235,6 +251,14 @@ class AuthService {
   static AuthUser _applyMe(Map<String, dynamic> data) {
     final user = AuthUser.fromJson(data['user'] as Map<String, dynamic>);
     AuthSession.user = user;
+    final loc = data['location'];
+    if (loc is Map<String, dynamic>) {
+      userLocation.value = PickedPlace(
+        position: LatLng((loc['latitude'] as num).toDouble(), (loc['longitude'] as num).toDouble()),
+        address: loc['address'] as String,
+        area: loc['area'] as String?,
+      );
+    }
     final tech = data['technician'];
     if (tech is Map<String, dynamic>) {
       AuthSession.technicianNotifier.value = TechnicianProfile.fromJson(tech);

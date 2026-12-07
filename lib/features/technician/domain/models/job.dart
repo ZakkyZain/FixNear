@@ -164,6 +164,8 @@ class TechJobStore {
 
   /// Muat ulang job masuk, job berjalan, dan riwayat dari server.
   static Future<void> refresh() async {
+    // Statistik diambil bersamaan dengan daftar job, bukan menunggu sesudahnya.
+    final statsFuture = _loadStats();
     try {
       final results = await Future.wait([
         ApiClient.get('/jobs', query: {'scope': 'incoming'}),
@@ -177,6 +179,10 @@ class TechJobStore {
     } on ApiException {
       // diabaikan; dicoba lagi pada putaran berikutnya
     }
+    await statsFuture;
+  }
+
+  static Future<void> _loadStats() async {
     try {
       stats.value = TechStats.fromJson(await ApiClient.get('/jobs/earnings'));
     } on ApiException {
@@ -186,6 +192,13 @@ class TechJobStore {
 
   /// Terima job (incoming -> accepted) atau maju ke status berikutnya.
   static Future<void> setStatus(String id, JobStatus next) async {
+    if (next == JobStatus.incoming) return;
+    // Tampilkan status baru langsung; server mengoreksi lewat refresh() bila ditolak.
+    final job = byId(id);
+    if (job != null) {
+      job.status = next;
+      jobs.value = [...jobs.value];
+    }
     try {
       switch (next) {
         case JobStatus.accepted:

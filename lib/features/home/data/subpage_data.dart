@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 
 import 'catalog_store.dart';
 import 'mock_data.dart';

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/format.dart';
+import '../../../../shared/widgets/app_widgets.dart';
 import '../../../../shared/widgets/user_avatar.dart';
 import '../../domain/models/chat.dart';
 import 'chat_room_page.dart';
