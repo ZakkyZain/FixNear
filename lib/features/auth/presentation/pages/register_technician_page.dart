@@ -14,7 +14,10 @@ import 'account_fields.dart';
 import 'auth_footer.dart';
 
 class RegisterTechnicianPage extends StatefulWidget {
-  const RegisterTechnicianPage({super.key});
+  const RegisterTechnicianPage({super.key, this.fromCustomer = false});
+
+  /// True bila dibuka dari akun pelanggan yang sedang masuk: akun teknisi harus memakai email baru.
+  final bool fromCustomer;
 
   @override
   State<RegisterTechnicianPage> createState() => _RegisterTechnicianPageState();
@@ -220,12 +223,28 @@ class _RegisterTechnicianPageState extends State<RegisterTechnicianPage> {
   Widget _stepAccount() {
     return Form(
       key: _keys[0],
-      child: AccountFields(
-        name: _name,
-        email: _email,
-        whatsapp: _wa,
-        password: _password,
-        confirm: _confirm,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (widget.fromCustomer) ...[
+            AppCard(
+              color: AppColors.tealSoft,
+              borderColor: AppColors.tealSoft,
+              child: Text(
+                'Akun teknisi terpisah dari akun pelanggan. Gunakan email baru yang belum pernah terdaftar di FixNear.',
+                style: AppText.body(12.5, height: 1.4),
+              ),
+            ),
+            const SizedBox(height: 16),
+          ],
+          AccountFields(
+            name: _name,
+            email: _email,
+            whatsapp: _wa,
+            password: _password,
+            confirm: _confirm,
+          ),
+        ],
       ),
     );
   }
@@ -248,7 +267,7 @@ class _RegisterTechnicianPageState extends State<RegisterTechnicianPage> {
           Text('Kategori keahlian', style: AppText.body(12, weight: FontWeight.w700)),
           const SizedBox(height: 6),
           DropdownButtonFormField<String>(
-            initialValue: _categories.contains(_category) ? _category : null,
+            value: _categories.contains(_category) ? _category : null,
             isExpanded: true,
             hint: Text(_categories.isEmpty ? 'Memuat kategori…' : 'Pilih kategori', style: AppText.body(14, color: AppColors.mute)),
             icon: const Icon(Icons.keyboard_arrow_down_rounded),

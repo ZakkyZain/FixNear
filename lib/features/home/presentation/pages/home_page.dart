@@ -70,7 +70,7 @@ class HomePage extends StatelessWidget {
             title: 'Butuh teknisi sekarang?',
             message: 'Kami carikan teknisi terdekat yang sedang tersedia.',
             button: 'Panggil',
-            onPressed: () {},
+            onPressed: () => _open(context, const NearbyTechniciansPage()),
           ),
           const SizedBox(height: 20),
           SectionHeader(

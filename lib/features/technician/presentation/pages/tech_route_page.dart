@@ -199,7 +199,18 @@ class _TechRoutePageState extends State<TechRoutePage> {
                         TileLayer(urlTemplate: AppConfig.tileUrl, userAgentPackageName: AppConfig.packageName),
                         if (route != null)
                           PolylineLayer(
-                            polylines: [Polyline(points: route.points, strokeWidth: 5, color: AppColors.teal)],
+                            simplificationTolerance: 0,
+                            polylines: [
+                              Polyline(
+                                points: route.points,
+                                strokeWidth: 6,
+                                color: AppColors.teal,
+                                borderStrokeWidth: 2,
+                                borderColor: Colors.white,
+                                strokeCap: StrokeCap.round,
+                                strokeJoin: StrokeJoin.round,
+                              ),
+                            ],
                           ),
                         MarkerLayer(
                           markers: [
@@ -218,8 +229,8 @@ class _TechRoutePageState extends State<TechRoutePage> {
                               ),
                           ],
                         ),
-                        const SimpleAttributionWidget(
-                          source: Text('OpenStreetMap contributors'),
+                        SimpleAttributionWidget(
+                          source: const Text('OpenStreetMap contributors'),
                           alignment: Alignment.bottomLeft,
                         ),
                       ],

@@ -108,23 +108,27 @@ class SummaryRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Expanded(
-          child: Text(
+        Text(
             label,
             style: AppText.body(
               bold ? 14 : 13,
               weight: bold ? FontWeight.w700 : FontWeight.w500,
               color: bold ? AppColors.ink : AppColors.mute,
             ),
-          ),
         ),
-        Text(
+        // Nilai panjang (mis. alamat) turun baris dan rata kanan, tidak melebihi lebar kartu.
+        const SizedBox(width: 16),
+        Expanded(
+          child: Text(
           value,
+          textAlign: TextAlign.right,
           style: AppText.body(
             bold ? 15 : 13,
             weight: bold ? FontWeight.w800 : FontWeight.w700,
             color: color ?? AppColors.ink,
+          ),
           ),
         ),
       ],

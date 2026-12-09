@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/user_avatar.dart';
 import '../../../auth/data/auth_service.dart';
+import '../../../auth/presentation/pages/register_technician_page.dart';
 import 'edit_profile_page.dart';
 import '../../../../shared/widgets/app_widgets.dart';
 
@@ -57,7 +58,9 @@ class AccountPage extends StatelessWidget {
             title: 'Punya keahlian memperbaiki?',
             message: 'Daftar sebagai mitra teknisi FixNear.',
             button: 'Daftar',
-            onPressed: () {},
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const RegisterTechnicianPage(fromCustomer: true)),
+            ),
           ),
           const SizedBox(height: 24),
           const _Group(title: 'Akun saya', rows: [

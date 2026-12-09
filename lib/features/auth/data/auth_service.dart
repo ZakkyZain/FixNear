@@ -335,7 +335,7 @@ class AuthService {
       throw const AuthException('Tidak dapat terhubung ke server. Pastikan backend sudah menyala.');
     }
     }
-    final res = response;
+    final res = response!;
 
     final Map<String, dynamic> data;
     try {

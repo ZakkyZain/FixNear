@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
@@ -220,17 +221,22 @@ class _TrackingPageState extends State<TrackingPage> {
                     ),
                     if (route != null)
                       PolylineLayer(
+                        simplificationTolerance: 0,
                         polylines: [
                           Polyline(
                             points: route.points,
-                            strokeWidth: 5,
+                            strokeWidth: 6,
                             color: AppColors.teal,
+                            borderStrokeWidth: 2,
+                            borderColor: Colors.white,
+                            strokeCap: StrokeCap.round,
+                            strokeJoin: StrokeJoin.round,
                           ),
                         ],
                       ),
                     MarkerLayer(markers: markers),
-                    const SimpleAttributionWidget(
-                      source: Text('OpenStreetMap contributors'),
+                    SimpleAttributionWidget(
+                      source: const Text('OpenStreetMap contributors'),
                       alignment: Alignment.bottomLeft,
                     ),
                   ],

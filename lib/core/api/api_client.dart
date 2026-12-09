@@ -96,10 +96,9 @@ class ApiClient {
     if (res.statusCode >= 200 && res.statusCode < 300) return data;
 
     final raw = data['errors'];
-    throw ApiException(
-      data['message'] as String? ?? 'Terjadi kesalahan',
-      statusCode: res.statusCode,
-      errors: raw is Map ? raw.map((k, v) => MapEntry('$k', '$v')) : const {},
-    );
+    final errors = raw is Map ? raw.map((k, v) => MapEntry('$k', '$v')) : <String, String>{};
+    // Pesan umum "Data belum valid" diganti alasan pertama yang sebenarnya dari server.
+    final message = errors.isNotEmpty ? errors.values.first : (data['message'] as String? ?? 'Terjadi kesalahan');
+    throw ApiException(message, statusCode: res.statusCode, errors: errors);
   }
 }
