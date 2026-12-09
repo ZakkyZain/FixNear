@@ -7,6 +7,7 @@ use App\Http\Requests\LoginRequest;
 use App\Http\Requests\RegisterCustomerRequest;
 use App\Http\Requests\RegisterTechnicianRequest;
 use App\Http\Resources\UserResource;
+use App\Models\Service;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -38,6 +39,7 @@ class AuthController extends Controller
                 'latitude' => $data['latitude'],
                 'longitude' => $data['longitude'],
             ]);
+            Service::seedDefaultsFor($user->load('technicianProfile'));
 
             return $user;
         });

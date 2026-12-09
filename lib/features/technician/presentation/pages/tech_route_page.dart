@@ -309,7 +309,7 @@ class _Panel extends StatelessWidget {
     final summary = r == null
         ? 'Menghitung rute…'
         : '${formatDistance(r.distanceMeters)} · ${minutesFromSeconds(r.durationSeconds)} mnt'
-            '${r.estimated ? ' (perkiraan garis lurus)' : ''}';
+            '${r.estimated ? ' (perkiraan garis lurus)' : ''} · ${r.points.length} titik';
 
     return Container(
       decoration: const BoxDecoration(

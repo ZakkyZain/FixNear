@@ -22,6 +22,8 @@ class ServiceResource extends JsonResource
             'warranty_days' => $this->warranty_days,
             'description' => $this->description,
             'image_url' => $this->imageUrl(),
+            'technician' => $this->whenLoaded('technician', fn () => $this->technician
+                ? ['id' => $this->technician->id, 'name' => $this->technician->name] : null),
             // includes dan packages hanya ikut bila relasi paket dimuat (detail=1 atau halaman detail).
             'includes' => $this->when($this->relationLoaded('packages'), fn () => $this->includes ?? []),
             'packages' => $this->whenLoaded('packages', fn () => $this->packages->map(fn ($p) => [

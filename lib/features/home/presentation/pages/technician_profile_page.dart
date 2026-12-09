@@ -13,9 +13,12 @@ import '../../../../shared/widgets/user_avatar.dart';
 import '../../data/catalog_store.dart';
 
 class TechnicianProfilePage extends StatefulWidget {
-  const TechnicianProfilePage({super.key, required this.tech});
+  const TechnicianProfilePage({super.key, required this.tech, this.initialServiceSlug});
 
   final Technician tech;
+
+  /// Layanan yang sudah tersorot saat halaman dibuka (mis. dari layanan populer).
+  final String? initialServiceSlug;
 
   @override
   State<TechnicianProfilePage> createState() => _TechnicianProfilePageState();
@@ -25,10 +28,15 @@ class _TechnicianProfilePageState extends State<TechnicianProfilePage> {
   static const _days = ['Hari ini', 'Besok', 'Lusa'];
   int _day = 1;
   List<ReviewEntry> _reviews = const [];
+  List<ServiceEntry> _own = const [];
+  late String? _picked = widget.initialServiceSlug; // slug layanan yang dipilih pelanggan
 
   @override
   void initState() {
     super.initState();
+    CatalogStore.technicianServices(widget.tech.id).then((r) {
+      if (mounted) setState(() => _own = r);
+    });
     CatalogStore.technicianReviews(widget.tech.id).then((r) {
       if (mounted) setState(() => _reviews = r);
     });
@@ -38,9 +46,7 @@ class _TechnicianProfilePageState extends State<TechnicianProfilePage> {
   Widget build(BuildContext context) {
     final t = widget.tech;
     final skills = [t.skill];
-    final services = <(String, int)>[
-      for (final s in servicesInCategory(t.skill)) (s.name, s.price),
-    ];
+    final list = _own.isNotEmpty ? _own : servicesInCategory(t.skill);
 
     return Scaffold(
       bottomNavigationBar: FixedBottomBar(
@@ -53,12 +59,16 @@ class _TechnicianProfilePageState extends State<TechnicianProfilePage> {
               child: PrimaryButton(
                 label: 'Pesan teknisi ini',
                 onPressed: () {
-                  final list = servicesInCategory(t.skill);
                   if (list.isEmpty) {
                     showToast('Layanan untuk teknisi ini belum tersedia');
                     return;
                   }
-                  startBooking(context, list.first, tech: t);
+                  final picked = list.where((s) => s.slug == _picked).firstOrNull;
+                  if (picked == null) {
+                    showToast('Pilih layanan dulu');
+                    return;
+                  }
+                  startBooking(context, picked, tech: t);
                 },
               ),
             ),
@@ -137,16 +147,38 @@ class _TechnicianProfilePageState extends State<TechnicianProfilePage> {
             const SizedBox(height: 24),
             Text('Layanan & harga', style: AppText.display(18, weight: FontWeight.w700, spacing: -0.2)),
             const SizedBox(height: 4),
-            for (final s in services)
-              Container(
-                constraints: const BoxConstraints(minHeight: 48),
-                decoration: const BoxDecoration(border: Border(top: BorderSide(color: AppColors.line))),
-                child: Row(
-                  children: [
-                    Expanded(child: Text(s.$1, style: AppText.body(14))),
-                    const SizedBox(width: 8),
-                    Text(rupiah(s.$2), style: AppText.body(13, weight: FontWeight.w700)),
-                  ],
+            // Ketuk untuk memilih layanan; pemesanan baru jalan lewat tombol "Pesan teknisi ini".
+            for (final s in list)
+              InkWell(
+                onTap: () => setState(() => _picked = s.slug),
+                child: Container(
+                  constraints: const BoxConstraints(minHeight: 52),
+                  decoration: BoxDecoration(
+                    color: _picked == s.slug ? AppColors.tealSoft : null,
+                    border: const Border(top: BorderSide(color: AppColors.line)),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(s.name, style: AppText.body(14)),
+                            if (s.minutes > 0) Text('${s.minutes} menit', style: AppText.body(12, color: AppColors.mute)),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(rupiah(s.price), style: AppText.body(13, weight: FontWeight.w700)),
+                      const SizedBox(width: 8),
+                      Icon(
+                        _picked == s.slug ? Icons.radio_button_checked_rounded : Icons.radio_button_unchecked_rounded,
+                        color: _picked == s.slug ? AppColors.teal : AppColors.mute,
+                        size: 22,
+                      ),
+                    ],
+                  ),
                 ),
               ),
             const SizedBox(height: 20),

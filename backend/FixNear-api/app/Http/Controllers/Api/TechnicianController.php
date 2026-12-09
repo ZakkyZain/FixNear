@@ -29,15 +29,19 @@ class TechnicianController extends Controller
         ]);
 
         $category = null;
+        $ownerId = null;
         if (filled($request->query('service'))) {
-            $category = Service::with('category')->where('slug', $request->query('service'))->first()?->category->name
+            $service = Service::with('category')->where('slug', $request->query('service'))->first()
                 ?? abort(404, 'Layanan tidak ditemukan');
+            $category = $service->category->name;
+            $ownerId = $service->technician_id;
         } elseif (filled($request->query('category'))) {
             $category = (string) $request->query('category');
         }
         $radius = max(1, min(100, (float) ($data['radius_km'] ?? config('fixnear.match_radius_km'))));
 
         $list = $this->finder->near((float) $data['lat'], (float) $data['lng'], $category, $radius)
+            ->when($ownerId, fn ($rows) => $rows->filter(fn (array $row) => $row['user']->id === $ownerId))
             ->map(function (array $row) {
                 $row['user']->setAttribute('km', $row['km']);
 
