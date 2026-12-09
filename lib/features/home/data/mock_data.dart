@@ -82,14 +82,5 @@ IconData iconForKey(String key) {
   }
 }
 
-/// Tiga layanan terlaris dari katalog di server.
-List<ServiceItem> get popularServices {
-  final list = [...CatalogStore.services.value]..sort((a, b) => b.orders.compareTo(a.orders));
-  return [
-    for (final s in list.take(3))
-      ServiceItem(s.name, '${s.minutes} menit · Garansi ${s.warrantyDays} hari', rupiah(s.price)),
-  ];
-}
-
 /// Teknisi terdekat dari server (semua kategori), untuk beranda.
 List<Technician> get technicians => [for (final n in CatalogStore.nearby.value) n.tech];

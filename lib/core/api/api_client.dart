@@ -29,6 +29,8 @@ class ApiClient {
   static Future<Map<String, dynamic>> put(String path, {Map<String, dynamic>? body}) =>
       _send('PUT', path, body: body ?? const {});
 
+  static Future<Map<String, dynamic>> delete(String path) => _send('DELETE', path);
+
   /// Unggah beberapa foto sebagai `photos[]` (maks. 2 MB per foto, dicek server).
   static Future<Map<String, dynamic>> postPhotos(String path, List<XFile> files) async {
     final parts = <http.MultipartFile>[];

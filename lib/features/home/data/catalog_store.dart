@@ -12,6 +12,8 @@ import 'subpage_data.dart';
 /// Katalog layanan dan teknisi terdekat yang diambil dari backend.
 class CatalogStore {
   static final ValueNotifier<List<ServiceEntry>> services = ValueNotifier<List<ServiceEntry>>([]);
+  /// Layanan teknisi yang paling banyak dipesan (beranda).
+  static final ValueNotifier<List<ServiceEntry>> popular = ValueNotifier<List<ServiceEntry>>([]);
   static final ValueNotifier<List<NearbyTechnician>> nearby = ValueNotifier<List<NearbyTechnician>>([]);
   static final ValueNotifier<List<CategoryGroup>> categoryGroups = ValueNotifier<List<CategoryGroup>>([]);
   static final ValueNotifier<List<PromoEntry>> promos = ValueNotifier<List<PromoEntry>>([]);
@@ -24,6 +26,7 @@ class CatalogStore {
 
   static void clear() {
     services.value = [];
+    popular.value = [];
     nearby.value = [];
     categoryGroups.value = [];
     promos.value = [];
@@ -32,6 +35,7 @@ class CatalogStore {
   static Future<void> loadAll({bool quiet = false}) async {
     await Future.wait([
       loadServices(quiet: quiet),
+      loadPopular(quiet: quiet),
       loadNearby(quiet: quiet),
       loadCategories(quiet: quiet),
       loadPromos(quiet: quiet),
@@ -76,6 +80,24 @@ class CatalogStore {
     } on ApiException catch (e) {
       if (!quiet) showToast(e.message);
     }
+  }
+
+  static Future<void> loadPopular({bool quiet = false}) async {
+    try {
+      final data = await ApiClient.get('/services/popular');
+      popular.value = [
+        for (final s in data['services'] as List) ServiceEntry.fromJson(s as Map<String, dynamic>),
+      ];
+    } on ApiException catch (e) {
+      if (!quiet) showToast(e.message);
+    }
+  }
+
+  /// Satu teknisi berdasarkan id, untuk membuka profilnya dari layanan populer.
+  static Future<Technician> fetchTechnician(String id) async {
+    final center = userLocation.value.position;
+    final data = await ApiClient.get('/technicians/$id', query: {'lat': '${center.latitude}', 'lng': '${center.longitude}'});
+    return _nearbyFromJson(data, center).tech;
   }
 
   /// Teknisi terdekat dari lokasi pelanggan saat ini, semua kategori (untuk beranda).
@@ -136,6 +158,17 @@ class CatalogStore {
     if (slug.isEmpty) return const [];
     try {
       return _reviews((await ApiClient.get('/services/$slug'))['reviews']);
+    } on ApiException {
+      return const [];
+    }
+  }
+
+  /// Layanan dan harga yang dibuat teknisi itu sendiri.
+  static Future<List<ServiceEntry>> technicianServices(String id) async {
+    if (id.isEmpty) return const [];
+    try {
+      final data = await ApiClient.get('/technicians/$id/services');
+      return [for (final s in data['services'] as List) ServiceEntry.fromJson(s as Map<String, dynamic>)];
     } on ApiException {
       return const [];
     }

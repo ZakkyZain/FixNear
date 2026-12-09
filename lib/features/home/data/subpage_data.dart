@@ -11,18 +11,22 @@ class CategoryGroup {
 
 /// Banner promo dari server (`GET /promos`).
 class PromoEntry {
-  const PromoEntry({required this.title, required this.cta, this.serviceSlug, this.imageUrl});
+  const PromoEntry({required this.title, required this.cta, this.serviceSlug, this.technicianId, this.imageUrl});
 
   factory PromoEntry.fromJson(Map<String, dynamic> j) => PromoEntry(
         title: j['title'] as String,
         cta: j['cta_label'] as String,
         serviceSlug: j['service_slug'] as String?,
+        technicianId: j['technician_id'] == null ? null : '${j['technician_id']}',
         imageUrl: j['image_url'] as String?,
       );
 
   final String title;
   final String cta;
   final String? serviceSlug;
+
+  /// Terisi bila banner mengarah ke layanan milik teknisi (bukan katalog umum).
+  final String? technicianId;
   final String? imageUrl;
 }
 
@@ -54,6 +58,8 @@ class ServiceEntry {
     required this.includes,
     this.warrantyDays = 14,
     this.packages = const [],
+    this.technicianId,
+    this.technicianName,
   });
 
   factory ServiceEntry.fromJson(Map<String, dynamic> j) => ServiceEntry(
@@ -72,6 +78,8 @@ class ServiceEntry {
           for (final p in (j['packages'] as List? ?? const []))
             ServicePackage(p['label'] as String, p['note'] as String, p['add_on'] as int),
         ],
+        technicianId: j['technician'] == null ? null : '${j['technician']['id']}',
+        technicianName: j['technician']?['name'] as String?,
       );
 
   /// Pengganti sementara bila layanan tidak ada di katalog (mis. katalog belum termuat).
@@ -100,6 +108,10 @@ class ServiceEntry {
   final List<String> includes;
   final int warrantyDays;
   final List<ServicePackage> packages;
+
+  /// Terisi untuk layanan yang dimiliki teknisi (mis. di daftar layanan populer).
+  final String? technicianId;
+  final String? technicianName;
 }
 
 List<ServicePackage> packagesFor(ServiceEntry s) => s.packages.isNotEmpty
@@ -129,8 +141,6 @@ ServiceEntry serviceByName(String name) {
   }
   return ServiceEntry.placeholder(name);
 }
-
-ServiceEntry serviceForPopular(ServiceItem item) => serviceByName(item.name);
 
 class NearbyTechnician {
   const NearbyTechnician({

@@ -3,6 +3,9 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../../auth/data/auth_service.dart';
+import '../../../../core/api/api_client.dart';
+import '../../../../core/ui/messenger.dart';
+import '../../../../core/utils/format.dart';
 import '../../../../core/state/user_location.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/app_widgets.dart';
@@ -23,6 +26,21 @@ import '../../data/notification_store.dart';
 
 void _open(BuildContext context, Widget page) {
   Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
+}
+
+/// Buka profil teknisi dengan layanannya sudah tersorot (layanan populer dan banner promo).
+Future<void> _openTechnicianService(BuildContext context, String techId, String slug) async {
+  try {
+    final tech = await CatalogStore.fetchTechnician(techId);
+    if (context.mounted) _open(context, TechnicianProfilePage(tech: tech, initialServiceSlug: slug));
+  } on ApiException catch (e) {
+    showToast(e.message);
+  }
+}
+
+Future<void> _openPopular(BuildContext context, ServiceEntry s) async {
+  final id = s.technicianId;
+  if (id != null) await _openTechnicianService(context, id, s.slug);
 }
 
 class HomePage extends StatelessWidget {
@@ -88,9 +106,8 @@ class HomePage extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           ValueListenableBuilder<List<ServiceEntry>>(
-            valueListenable: CatalogStore.services,
-            builder: (context, _, __) {
-              final list = popularServices;
+            valueListenable: CatalogStore.popular,
+            builder: (context, list, __) {
               if (list.isEmpty) {
                 return Padding(
                   padding: const EdgeInsets.symmetric(vertical: 16),
@@ -100,7 +117,7 @@ class HomePage extends StatelessWidget {
                   ),
                 );
               }
-              return Column(children: [for (final s in list) _ServiceRow(item: s)]);
+              return Column(children: [for (final s in list) _ServiceRow(service: s)]);
             },
           ),
         ],
@@ -368,6 +385,11 @@ class _PromoCardState extends State<_PromoCard> {
   void _openPromo(PromoEntry promo) {
     final slug = promo.serviceSlug;
     if (slug == null) return;
+    final techId = promo.technicianId;
+    if (techId != null) {
+      _openTechnicianService(context, techId, slug);
+      return;
+    }
     for (final s in CatalogStore.services.value) {
       if (s.slug == slug) {
         _open(context, ServiceDetailPage(service: s));
@@ -631,14 +653,14 @@ class _TechnicianCard extends StatelessWidget {
 }
 
 class _ServiceRow extends StatelessWidget {
-  const _ServiceRow({required this.item});
+  const _ServiceRow({required this.service});
 
-  final ServiceItem item;
+  final ServiceEntry service;
 
   @override
   Widget build(BuildContext context) {
     return InkWell(
-      onTap: () => _open(context, ServiceDetailPage(service: serviceForPopular(item))),
+      onTap: () => _openPopular(context, service),
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 10),
         decoration: const BoxDecoration(
@@ -652,15 +674,22 @@ class _ServiceRow extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(item.name, style: AppText.body(14, weight: FontWeight.w700)),
+                  Text(service.name, style: AppText.body(14, weight: FontWeight.w700)),
                   const SizedBox(height: 2),
-                  Text(item.meta, style: AppText.body(12, color: AppColors.mute)),
+                  Text(
+                    [
+                      if (service.technicianName != null) 'oleh ${shortName(service.technicianName!)}',
+                      if (service.rating > 0) '★ ${service.rating.toStringAsFixed(1)}',
+                      if (service.orders > 0) '${service.orders}x dipesan',
+                    ].join(' · '),
+                    style: AppText.body(12, color: AppColors.mute),
+                  ),
                 ],
               ),
             ),
             const SizedBox(width: 12),
             Text(
-              item.price,
+              rupiah(service.price),
               style: AppText.body(13, weight: FontWeight.w700, color: AppColors.tealDark),
             ),
           ],
