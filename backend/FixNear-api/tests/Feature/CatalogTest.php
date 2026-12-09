@@ -21,7 +21,7 @@ class CatalogTest extends ApiTestCase
         // Tanpa detail=1, daftar tidak membawa includes/packages.
         $this->getJson('/api/services')->assertOk()->assertJsonMissingPath('services.0.packages');
 
-        $this->getJson('/api/services?q=listrik')->assertOk()->assertJsonCount(1, 'services');
+        $this->getJson('/api/services?q=listrik')->assertOk()->assertJsonCount(3, 'services');
         $this->getJson('/api/services/cuci-ac-split')->assertOk()->assertJsonPath('reviews', []);
         $this->getJson('/api/services/tidak-ada')->assertNotFound()->assertJsonPath('message', 'Layanan tidak ditemukan');
     }
@@ -38,5 +38,13 @@ class CatalogTest extends ApiTestCase
             ->assertJsonPath('promos.0.title', 'A')
             ->assertJsonPath('promos.0.service_slug', 'cuci-ac-split')
             ->assertJsonPath('promos.1.cta_label', 'Pesan');
+    }
+
+    public function test_every_category_has_services(): void
+    {
+        $this->seed([\Database\Seeders\CategorySeeder::class, \Database\Seeders\ServiceSeeder::class]);
+
+        $empty = \App\Models\Category::doesntHave('services')->pluck('name')->all();
+        $this->assertSame([], $empty, 'Kategori tanpa layanan: '.implode(', ', $empty));
     }
 }
