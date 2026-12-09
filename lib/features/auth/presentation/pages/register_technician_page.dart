@@ -248,7 +248,7 @@ class _RegisterTechnicianPageState extends State<RegisterTechnicianPage> {
           Text('Kategori keahlian', style: AppText.body(12, weight: FontWeight.w700)),
           const SizedBox(height: 6),
           DropdownButtonFormField<String>(
-            value: _categories.contains(_category) ? _category : null,
+            initialValue: _categories.contains(_category) ? _category : null,
             isExpanded: true,
             hint: Text(_categories.isEmpty ? 'Memuat kategori…' : 'Pilih kategori', style: AppText.body(14, color: AppColors.mute)),
             icon: const Icon(Icons.keyboard_arrow_down_rounded),
