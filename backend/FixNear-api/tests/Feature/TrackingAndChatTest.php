@@ -163,4 +163,19 @@ class TrackingAndChatTest extends ApiTestCase
         $this->postJson("/api/orders/{$code}/cancel", [])->assertOk();
         $this->actingAsApi($tech)->getJson('/api/notifications')->assertJsonPath('notifications.0.title', 'Pesanan dibatalkan');
     }
+
+    public function test_sync_digest_changes_when_data_changes(): void
+    {
+        [$customer, $tech, $code] = $this->acceptedOrder();
+
+        $a = $this->actingAsApi($tech)->getJson('/api/sync')->assertOk()->json('v');
+        $this->assertSame($a, $this->getJson('/api/sync')->json('v'));
+
+        $this->actingAsApi($customer)->postJson("/api/chats/{$tech->id}/messages", ['body' => 'Halo'])->assertCreated();
+        $b = $this->actingAsApi($tech)->getJson('/api/sync')->json('v');
+        $this->assertNotSame($a, $b);
+
+        $this->postJson("/api/jobs/{$code}/status", ['status' => 'on_the_way'])->assertOk();
+        $this->assertNotSame($b, $this->getJson('/api/sync')->json('v'));
+    }
 }

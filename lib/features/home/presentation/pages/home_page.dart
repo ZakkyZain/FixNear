@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../../auth/data/auth_service.dart';
@@ -12,6 +14,7 @@ import '../../data/subpage_data.dart';
 import 'categories_page.dart';
 import 'nearby_technicians_page.dart';
 import 'notifications_page.dart';
+import 'search_page.dart';
 import 'service_detail_page.dart';
 import 'service_list_page.dart';
 import 'technician_profile_page.dart';
@@ -206,8 +209,27 @@ class _TopBar extends StatelessWidget {
   }
 }
 
-class _SearchBar extends StatelessWidget {
+class _SearchBar extends StatefulWidget {
   const _SearchBar();
+
+  @override
+  State<_SearchBar> createState() => _SearchBarState();
+}
+
+class _SearchBarState extends State<_SearchBar> {
+  final _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _search() {
+    Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => SearchPage(initialQuery: _controller.text)),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -224,6 +246,8 @@ class _SearchBar extends StatelessWidget {
           children: [
             Expanded(
               child: TextField(
+                controller: _controller,
+                onSubmitted: (_) => _search(),
                 textInputAction: TextInputAction.search,
                 style: AppText.body(14),
                 decoration: InputDecoration(
@@ -240,7 +264,7 @@ class _SearchBar extends StatelessWidget {
               child: Material(
                 color: AppColors.orange,
                 child: InkWell(
-                  onTap: () {},
+                  onTap: _search,
                   child: const SizedBox(
                     width: 52,
                     child: Center(child: Icon(Icons.search_rounded, color: AppColors.ink)),
@@ -305,8 +329,52 @@ class _ActiveOrder extends StatelessWidget {
   }
 }
 
-class _PromoCard extends StatelessWidget {
+/// Banner promo: bisa digeser dan berpindah sendiri tiap 5 detik (berhenti sebentar bila disentuh).
+class _PromoCard extends StatefulWidget {
   const _PromoCard();
+
+  @override
+  State<_PromoCard> createState() => _PromoCardState();
+}
+
+class _PromoCardState extends State<_PromoCard> {
+  static const _height = 150.0;
+
+  final _controller = PageController();
+  Timer? _timer;
+  int _page = 0;
+  bool _touching = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(const Duration(seconds: 5), (_) => _next());
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _next() {
+    final count = CatalogStore.promos.value.length;
+    if (_touching || count < 2 || !_controller.hasClients) return;
+    _controller.animateToPage((_page + 1) % count,
+        duration: const Duration(milliseconds: 400), curve: Curves.easeInOut);
+  }
+
+  void _openPromo(PromoEntry promo) {
+    final slug = promo.serviceSlug;
+    if (slug == null) return;
+    for (final s in CatalogStore.services.value) {
+      if (s.slug == slug) {
+        _open(context, ServiceDetailPage(service: s));
+        return;
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -314,58 +382,92 @@ class _PromoCard extends StatelessWidget {
       valueListenable: CatalogStore.promos,
       builder: (context, promos, _) {
         if (promos.isEmpty) return const SizedBox.shrink();
-        final promo = promos.first;
         return Padding(
           padding: const EdgeInsets.only(bottom: 20),
-          child: AppCard(
-            padding: EdgeInsets.zero,
-            onTap: () {
-              final slug = promo.serviceSlug;
-              if (slug == null) return;
-              for (final s in CatalogStore.services.value) {
-                if (s.slug == slug) {
-                  _open(context, ServiceDetailPage(service: s));
-                  return;
-                }
-              }
-            },
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (promo.imageUrl != null)
-                  Image.network(
-                    promo.imageUrl!,
-                    height: 88,
-                    width: double.infinity,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) => const ImageSlot(height: 88, radius: 0),
-                  )
-                else
-                  const ImageSlot(height: 88, radius: 0),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          promo.title,
-                          style: AppText.body(14, weight: FontWeight.w700, height: 1.3),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Text(
-                        '${promo.cta} →',
-                        style: AppText.body(13, weight: FontWeight.w700)
-                            .copyWith(decoration: TextDecoration.underline),
-                      ),
-                    ],
+          child: Column(
+            children: [
+              SizedBox(
+                height: _height,
+                child: Listener(
+                  onPointerDown: (_) => _touching = true,
+                  onPointerUp: (_) => _touching = false,
+                  onPointerCancel: (_) => _touching = false,
+                  child: PageView.builder(
+                    controller: _controller,
+                    itemCount: promos.length,
+                    onPageChanged: (i) => setState(() => _page = i),
+                    itemBuilder: (_, i) => _slide(promos[i]),
                   ),
                 ),
+              ),
+              if (promos.length > 1) ...[
+                const SizedBox(height: 8),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    for (var i = 0; i < promos.length; i++)
+                      AnimatedContainer(
+                        duration: const Duration(milliseconds: 200),
+                        margin: const EdgeInsets.symmetric(horizontal: 3),
+                        width: i == _page ? 18 : 6,
+                        height: 6,
+                        decoration: BoxDecoration(
+                          color: i == _page ? AppColors.teal : AppColors.lineStrong,
+                          borderRadius: BorderRadius.circular(3),
+                        ),
+                      ),
+                  ],
+                ),
               ],
-            ),
+            ],
           ),
         );
       },
+    );
+  }
+
+  Widget _slide(PromoEntry promo) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 2),
+      child: AppCard(
+        padding: EdgeInsets.zero,
+        onTap: () => _openPromo(promo),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              child: promo.imageUrl != null
+                  ? Image.network(
+                      promo.imageUrl!,
+                      width: double.infinity,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => const ImageSlot(height: 88, radius: 0),
+                    )
+                  : const ImageSlot(height: 88, radius: 0),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      promo.title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppText.body(14, weight: FontWeight.w700, height: 1.3),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Text(
+                    '${promo.cta} →',
+                    style: AppText.body(13, weight: FontWeight.w700).copyWith(decoration: TextDecoration.underline),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

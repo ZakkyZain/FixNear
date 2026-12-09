@@ -26,6 +26,15 @@ class MeResource extends JsonResource
             ];
         }
 
+        if ($this->isCustomer() && $this->address !== null && $this->latitude !== null) {
+            $out['location'] = [
+                'address' => $this->address,
+                'area' => $this->area,
+                'latitude' => (float) $this->latitude,
+                'longitude' => (float) $this->longitude,
+            ];
+        }
+
         return $out;
     }
 }

@@ -38,7 +38,23 @@ class ApiClient {
     return _send('POST', path, files: parts);
   }
 
+  /// Gagal jaringan sesaat (server lokal sibuk/lambat) dicoba sekali lagi, khusus GET yang aman diulang.
   static Future<Map<String, dynamic>> _send(
+    String method,
+    String path, {
+    Map<String, dynamic>? body,
+    Map<String, String>? query,
+    List<http.MultipartFile>? files,
+  }) async {
+    try {
+      return await _sendOnce(method, path, body: body, query: query, files: files);
+    } on ApiException catch (e) {
+      if (method != 'GET' || e.statusCode != null) rethrow;
+      return _sendOnce(method, path, body: body, query: query, files: files);
+    }
+  }
+
+  static Future<Map<String, dynamic>> _sendOnce(
     String method,
     String path, {
     Map<String, dynamic>? body,
@@ -64,7 +80,7 @@ class ApiClient {
       final token = AuthSession.token;
       if (token != null) req.headers['Authorization'] = 'Bearer $token';
 
-      final streamed = await req.send().timeout(Duration(seconds: files != null ? 40 : 12));
+      final streamed = await req.send().timeout(Duration(seconds: files != null ? 40 : 20));
       res = await http.Response.fromStream(streamed);
     } catch (_) {
       throw const ApiException('Tidak dapat terhubung ke server. Periksa alamat server dan koneksi.');

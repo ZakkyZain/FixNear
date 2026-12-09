@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/state/user_location.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../home/data/catalog_store.dart';
 import '../../../../shared/widgets/app_widgets.dart';
 import '../../../../shared/widgets/map_preview.dart';
 import '../../../tracking/data/location_service.dart';
@@ -22,15 +23,10 @@ class RegisterTechnicianPage extends StatefulWidget {
 class _RegisterTechnicianPageState extends State<RegisterTechnicianPage> {
   static const _titles = ['Daftar sebagai Teknisi', 'Data usaha', 'Area layanan'];
   static const _stepNames = ['Data akun', 'Usaha dan keahlian', 'Lokasi dan wilayah'];
-  static const _categories = [
-    'Servis AC',
-    'Listrik',
-    'Saluran Air',
-    'Elektronik',
-    'Furnitur',
-    'Atap & Bangunan',
-    'Cat & Tembok',
-  ];
+  /// Kategori keahlian dari server (tabel categories), bukan daftar tetap di aplikasi.
+  List<String> get _categories => [for (final c in CatalogStore.categories) c.label];
+
+  void _onCategories() => setState(() {});
   static const _areas = ['Surabaya Selatan', 'Surabaya Timur', 'Sidoarjo'];
 
   final _keys = [GlobalKey<FormState>(), GlobalKey<FormState>(), GlobalKey<FormState>()];
@@ -51,7 +47,15 @@ class _RegisterTechnicianPageState extends State<RegisterTechnicianPage> {
   bool _loading = false;
 
   @override
+  void initState() {
+    super.initState();
+    CatalogStore.categoryGroups.addListener(_onCategories);
+    if (CatalogStore.categories.isEmpty) CatalogStore.loadCategories(quiet: true);
+  }
+
+  @override
   void dispose() {
+    CatalogStore.categoryGroups.removeListener(_onCategories);
     for (final c in [
       _name, _email, _wa, _password, _confirm,
       _business, _description, _rate, _address, _area,
@@ -244,9 +248,9 @@ class _RegisterTechnicianPageState extends State<RegisterTechnicianPage> {
           Text('Kategori keahlian', style: AppText.body(12, weight: FontWeight.w700)),
           const SizedBox(height: 6),
           DropdownButtonFormField<String>(
-            initialValue: _category,
+            value: _categories.contains(_category) ? _category : null,
             isExpanded: true,
-            hint: Text('Pilih kategori', style: AppText.body(14, color: AppColors.mute)),
+            hint: Text(_categories.isEmpty ? 'Memuat kategori…' : 'Pilih kategori', style: AppText.body(14, color: AppColors.mute)),
             icon: const Icon(Icons.keyboard_arrow_down_rounded),
             style: AppText.body(14),
             dropdownColor: Colors.white,

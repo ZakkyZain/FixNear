@@ -11,6 +11,7 @@ use App\Http\Controllers\Api\ProfileController;
 use App\Http\Controllers\Api\PromoController;
 use App\Http\Controllers\Api\ReviewController;
 use App\Http\Controllers\Api\ServiceController;
+use App\Http\Controllers\Api\SyncController;
 use App\Http\Controllers\Api\TechnicianController;
 use App\Http\Controllers\Api\TrackingController;
 use Illuminate\Support\Facades\Route;
@@ -36,6 +37,7 @@ Route::middleware('throttle:30,1')->group(function () {
 Route::middleware('auth:sanctum')->group(function () {
     Route::post('logout', [AuthController::class, 'logout']);
 
+    Route::get('sync', [SyncController::class, 'show']);
     Route::get('me', [ProfileController::class, 'show']);
     Route::put('me', [ProfileController::class, 'update']);
     Route::post('me/photo', [ProfileController::class, 'photo']);
@@ -57,6 +59,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('chats/{userId}/messages', [MessageController::class, 'store'])->whereNumber('userId')->middleware('throttle:60,1');
 
     Route::middleware('role:customer')->group(function () {
+        Route::put('me/location', [ProfileController::class, 'location']);
         Route::post('orders', [OrderController::class, 'store']);
         Route::get('orders', [OrderController::class, 'index']);
         Route::post('orders/{code}/cancel', [OrderController::class, 'cancel'])->where('code', 'FN-[0-9]+');

@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/api/api_client.dart';
 import '../../../core/config/app_config.dart';
@@ -108,8 +109,41 @@ class AuthSession {
 }
 
 class AuthService {
+  static const _tokenKey = 'auth_token';
+
+  static Future<void> _saveToken(String? token) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      token == null ? await prefs.remove(_tokenKey) : await prefs.setString(_tokenKey, token);
+    } catch (_) {
+      // sesi tetap jalan; hanya tidak bertahan setelah aplikasi dimuat ulang
+    }
+  }
+
+  /// Pulihkan sesi dari token tersimpan (mis. setelah refresh). Null bila belum login, token
+  /// sudah tidak berlaku, atau server tidak terjangkau (token dipertahankan untuk dicoba lagi).
+  static Future<AuthUser?> restoreSession() async {
+    String? saved;
+    try {
+      saved = (await SharedPreferences.getInstance()).getString(_tokenKey);
+    } catch (_) {
+      return null;
+    }
+    if (saved == null || saved.isEmpty) return null;
+    AuthSession.token = saved;
+    try {
+      final user = _applyMe(await ApiClient.get('/me'));
+      LiveSync.start(technician: user.isTechnician);
+      return user;
+    } on ApiException catch (e) {
+      AuthSession.token = null;
+      if (e.statusCode == 401) await _saveToken(null);
+      return null;
+    }
+  }
+
   static Future<AuthUser> login(String email, String password) async {
-    final data = await _send('POST', '/login', body: {'email': email, 'password': password});
+    final data = await _send('POST', '/login', body: {'email': email, 'password': password}, attempts: 2);
     return _startSessionWithProfile(data);
   }
 
@@ -165,6 +199,7 @@ class AuthService {
     ApiClient.post('/logout').catchError((_) => <String, dynamic>{});
     LiveSync.stop();
     AuthSession.token = null;
+    _saveToken(null);
     AuthSession.technicianNotifier.value = null;
     AuthSession.user = null;
     userLocation.value = defaultUserLocation;
@@ -244,6 +279,7 @@ class AuthService {
     final user = AuthUser.fromJson(data['user'] as Map<String, dynamic>);
     AuthSession.user = user;
     AuthSession.token = data['token'] as String;
+    _saveToken(AuthSession.token);
     LiveSync.start(technician: user.isTechnician);
     return user;
   }
@@ -273,8 +309,12 @@ class AuthService {
     bool auth = false,
     Uint8List? photo,
     String? photoName,
+    int attempts = 1,
   }) async {
-    final http.Response res;
+    http.Response? response;
+    var attempt = 0;
+    while (true) {
+      attempt++;
     try {
       final uri = Uri.parse('${AppConfig.apiBaseUrl}$path');
       final http.BaseRequest req;
@@ -287,11 +327,15 @@ class AuthService {
           ..body = jsonEncode(body ?? const {});
       }
       if (auth) req.headers['Authorization'] = 'Bearer ${AuthSession.token}';
-      final streamed = await req.send().timeout(Duration(seconds: photo != null ? 30 : 10));
-      res = await http.Response.fromStream(streamed);
+      final streamed = await req.send().timeout(Duration(seconds: photo != null ? 30 : 20));
+      response = await http.Response.fromStream(streamed);
+      break;
     } catch (_) {
+      if (attempt < attempts) continue;
       throw const AuthException('Tidak dapat terhubung ke server. Pastikan backend sudah menyala.');
     }
+    }
+    final res = response!;
 
     final Map<String, dynamic> data;
     try {

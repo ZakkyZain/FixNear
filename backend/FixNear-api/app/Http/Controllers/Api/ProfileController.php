@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\SetOnlineRequest;
+use App\Http\Requests\UpdateLocationAddressRequest;
 use App\Http\Requests\UpdateProfileRequest;
 use App\Http\Requests\UploadProfilePhotoRequest;
 use App\Http\Resources\MeResource;
@@ -38,6 +39,16 @@ class ProfileController extends Controller
                 $user->technicianProfile()->update($fields);
             }
         });
+
+        return new MeResource($user->fresh('technicianProfile'));
+    }
+
+    /** PUT /me/location (pelanggan). Simpan alamat "Teknisi datang ke" supaya tidak hilang saat login ulang. */
+    public function location(UpdateLocationAddressRequest $request): MeResource
+    {
+        /** @var User $user */
+        $user = $request->user();
+        $user->forceFill($request->validated())->save();
 
         return new MeResource($user->fresh('technicianProfile'));
     }

@@ -9,9 +9,16 @@ class PromoSeeder extends Seeder
 {
     public function run(): void
     {
-        Promo::updateOrCreate(
-            ['title' => 'Servis AC sebelum musim panas'],
-            ['cta_label' => 'Pesan', 'service_slug' => 'cuci-ac-split', 'active' => true, 'sort_order' => 1],
-        );
+        $promos = [
+            ['Servis AC sebelum musim panas', 'cuci-ac-split'],
+            ['Listrik korslet? Cek aman di rumahmu', 'cek-perbaikan-listrik-rumah'],
+            ['Pipa dan kran bocor, teknisi datang hari ini', 'perbaikan-pipa-kran-bocor'],
+        ];
+        foreach ($promos as $i => [$title, $slug]) {
+            Promo::updateOrCreate(
+                ['title' => $title],
+                ['cta_label' => 'Pesan', 'service_slug' => $slug, 'active' => true, 'sort_order' => $i + 1],
+            );
+        }
     }
 }

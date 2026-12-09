@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import '../api/api_client.dart';
 import '../../features/chat/domain/models/chat.dart';
 import '../../features/home/data/catalog_store.dart';
 import '../../features/home/data/notification_store.dart';
@@ -12,12 +13,15 @@ class LiveSync {
   static Timer? _timer;
   static bool _busy = false;
   static bool _technician = false;
+  static String? _digest;
+  static int _idle = 0;
 
   static void start({required bool technician}) {
     stop();
     _technician = technician;
+    _digest = null;
     _tick();
-    _timer = Timer.periodic(const Duration(seconds: 3), (_) => _tick());
+    _timer = Timer.periodic(const Duration(seconds: 2), (_) => _tick());
   }
 
   /// Berhenti dan kosongkan data sesi (dipanggil saat keluar atau berganti akun).
@@ -36,6 +40,17 @@ class LiveSync {
     if (_busy) return;
     _busy = true;
     try {
+      // Satu request ringan: data lengkap baru diambil bila sidik jari di server berubah
+      // (atau tiap ~20 detik sebagai pengaman, dan selama beranda masih kosong).
+      String? digest;
+      try {
+        digest = (await ApiClient.get('/sync'))['v'] as String?;
+      } on ApiException {
+        digest = null;
+      }
+      final needsCatalog = !_technician && CatalogStore.isEmpty;
+      if (digest != null && digest == _digest && !needsCatalog && ++_idle < 10) return;
+      _idle = 0;
       await Future.wait([
         _technician ? TechJobStore.refresh() : OrderStore.refresh(),
         ChatStore.refresh(),
@@ -43,6 +58,7 @@ class LiveSync {
         // Beranda kosong karena server tadi tidak terjangkau: isi lagi begitu tersambung.
         if (!_technician && CatalogStore.isEmpty) CatalogStore.loadAll(quiet: true),
       ]);
+      _digest = digest;
     } finally {
       _busy = false;
     }

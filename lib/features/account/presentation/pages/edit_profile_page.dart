@@ -4,6 +4,7 @@ import 'package:latlong2/latlong.dart';
 
 import '../../../../core/state/user_location.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../home/data/catalog_store.dart';
 import '../../../../core/utils/format.dart';
 import '../../../../shared/widgets/app_widgets.dart';
 import '../../../../shared/widgets/map_preview.dart';
@@ -23,15 +24,10 @@ class EditProfilePage extends StatefulWidget {
 
 class _EditProfilePageState extends State<EditProfilePage> {
   // Sama dengan daftar di form pendaftaran teknisi dan di server.
-  static const _categories = [
-    'Servis AC',
-    'Listrik',
-    'Saluran Air',
-    'Elektronik',
-    'Furnitur',
-    'Atap & Bangunan',
-    'Cat & Tembok',
-  ];
+  /// Kategori keahlian dari server (tabel categories), bukan daftar tetap di aplikasi.
+  List<String> get _categories => [for (final c in CatalogStore.categories) c.label];
+
+  void _onCategories() => setState(() {});
 
   final _form = GlobalKey<FormState>();
   final _name = TextEditingController();
@@ -54,6 +50,8 @@ class _EditProfilePageState extends State<EditProfilePage> {
   @override
   void initState() {
     super.initState();
+    CatalogStore.categoryGroups.addListener(_onCategories);
+    if (CatalogStore.categories.isEmpty) CatalogStore.loadCategories(quiet: true);
     final user = AuthSession.user!;
     _isTechnician = user.isTechnician;
     _name.text = user.name;
@@ -68,6 +66,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
 
   @override
   void dispose() {
+    CatalogStore.categoryGroups.removeListener(_onCategories);
     for (final c in [_name, _wa, _business, _description, _rate, _address, _area]) {
       c.dispose();
     }
@@ -80,7 +79,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
     _rate.text = rupiah(t.rateFrom).replaceFirst('Rp ', '');
     _address.text = t.address;
     _area.text = t.area;
-    _category = _categories.contains(t.category) ? t.category : null;
+    _category = t.category;
     final lat = t.latitude, lng = t.longitude;
     _picked = (lat == null || lng == null)
         ? null
@@ -284,9 +283,9 @@ class _EditProfilePageState extends State<EditProfilePage> {
         Text('Kategori keahlian', style: AppText.body(12, weight: FontWeight.w700)),
         const SizedBox(height: 6),
         DropdownButtonFormField<String>(
-          value: _category,
+          value: _categories.contains(_category) ? _category : null,
           isExpanded: true,
-          hint: Text('Pilih kategori', style: AppText.body(14, color: AppColors.mute)),
+          hint: Text(_categories.isEmpty ? 'Memuat kategori…' : 'Pilih kategori', style: AppText.body(14, color: AppColors.mute)),
           icon: const Icon(Icons.keyboard_arrow_down_rounded),
           style: AppText.body(14),
           dropdownColor: Colors.white,

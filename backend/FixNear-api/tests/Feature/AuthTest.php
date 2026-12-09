@@ -80,4 +80,24 @@ class AuthTest extends ApiTestCase
         $this->actingAsApi($this->technician())->postJson('/api/orders', [])->assertForbidden();
         $this->actingAsApi($this->customer())->getJson('/api/jobs')->assertForbidden();
     }
+
+    public function test_customer_saved_location_survives_relogin(): void
+    {
+        $customer = $this->customer();
+        $this->actingAsApi($customer)->getJson('/api/me')->assertJsonMissingPath('location');
+
+        $this->putJson('/api/me/location', [
+            'address' => 'Jl. Ketintang No. 10, Surabaya', 'area' => 'Gayungan',
+            'latitude' => -7.3123, 'longitude' => 112.7283,
+        ])->assertOk()->assertJsonPath('location.address', 'Jl. Ketintang No. 10, Surabaya');
+
+        $this->getJson('/api/me')
+            ->assertJsonPath('location.area', 'Gayungan')
+            ->assertJsonPath('location.latitude', -7.3123);
+
+        $this->putJson('/api/me/location', ['address' => 'x'])->assertStatus(422);
+        $this->actingAsApi($this->technician())->putJson('/api/me/location', [
+            'address' => 'x', 'latitude' => 1, 'longitude' => 1,
+        ])->assertForbidden();
+    }
 }
