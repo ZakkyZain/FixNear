@@ -12,6 +12,7 @@ use App\Http\Controllers\Api\PromoController;
 use App\Http\Controllers\Api\ReviewController;
 use App\Http\Controllers\Api\ServiceController;
 use App\Http\Controllers\Api\SyncController;
+use App\Http\Controllers\Api\TechnicianServiceController;
 use App\Http\Controllers\Api\TechnicianController;
 use App\Http\Controllers\Api\TrackingController;
 use Illuminate\Support\Facades\Route;
@@ -25,6 +26,7 @@ Route::get('media/{folder}/{file}', [MediaController::class, 'show']);
 Route::get('categories', [CategoryController::class, 'index']);
 Route::get('promos', [PromoController::class, 'index']);
 Route::get('services', [ServiceController::class, 'index']);
+Route::get('services/popular', [ServiceController::class, 'popular']);
 Route::get('services/{slug}', [ServiceController::class, 'show'])->where('slug', '[a-z0-9-]+');
 
 Route::middleware('throttle:30,1')->group(function () {
@@ -44,6 +46,7 @@ Route::middleware('auth:sanctum')->group(function () {
 
     Route::get('technicians/nearby', [TechnicianController::class, 'nearby']);
     Route::get('technicians/{id}', [TechnicianController::class, 'show'])->whereNumber('id');
+    Route::get('technicians/{id}/services', [TechnicianServiceController::class, 'forTechnician'])->whereNumber('id');
 
     // Detail order boleh dibuka customer pemilik dan teknisi yang ditugaskan.
     Route::get('orders/{code}', [OrderController::class, 'show'])->where('code', 'FN-[0-9]+');
@@ -70,6 +73,11 @@ Route::middleware('auth:sanctum')->group(function () {
 
     Route::middleware('role:technician')->group(function () {
         Route::put('me/online', [ProfileController::class, 'online']);
+
+        Route::get('my-services', [TechnicianServiceController::class, 'index']);
+        Route::post('my-services', [TechnicianServiceController::class, 'store']);
+        Route::put('my-services/{slug}', [TechnicianServiceController::class, 'update']);
+        Route::delete('my-services/{slug}', [TechnicianServiceController::class, 'destroy']);
 
         Route::get('reviews/mine', [ReviewController::class, 'mine']);
         Route::get('jobs', [JobController::class, 'index']);

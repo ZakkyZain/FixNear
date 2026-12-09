@@ -27,6 +27,13 @@ class OrderService
     public function create(User $customer, array $data): Order
     {
         $service = Service::with(['category', 'packages'])->where('slug', $data['service'])->firstOrFail();
+        if (! $service->active) {
+            throw ValidationException::withMessages(['service' => 'Layanan sudah tidak tersedia']);
+        }
+        // Layanan buatan teknisi hanya dikerjakan teknisi pemiliknya.
+        if ($service->technician_id) {
+            $data['technician_id'] = $service->technician_id;
+        }
         $package = filled($data['package'] ?? null)
             ? $service->packages->firstWhere('label', $data['package'])
             : $service->packages->first();
