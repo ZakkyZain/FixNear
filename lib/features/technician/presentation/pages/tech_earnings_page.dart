@@ -5,6 +5,7 @@ import '../../../../core/utils/format.dart';
 import '../../../../shared/widgets/app_widgets.dart';
 import '../../../../shared/widgets/order_widgets.dart';
 import '../../domain/models/job.dart';
+import 'tech_wallet_page.dart';
 
 class TechEarningsPage extends StatelessWidget {
   const TechEarningsPage({super.key});
@@ -38,9 +39,18 @@ class TechEarningsPage extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Total pendapatan', style: AppText.body(12, color: AppColors.onDarkMute)),
+                    Text('Saldo dompet', style: AppText.body(12, color: AppColors.onDarkMute)),
                     const SizedBox(height: 6),
                     Text(stats == null ? '-' : rupiah(stats.balance), style: AppText.display(26, color: Colors.white)),
+                    const SizedBox(height: 14),
+                    Builder(
+                      builder: (context) => PrimaryButton(
+                        label: 'Dompet & tarik saldo',
+                        background: Colors.white,
+                        foreground: AppColors.tealDark,
+                        onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TechWalletPage())),
+                      ),
+                    ),
                   ],
                 ),
               ),

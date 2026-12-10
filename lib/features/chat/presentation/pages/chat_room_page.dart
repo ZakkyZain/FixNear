@@ -7,7 +7,7 @@ import '../../../../core/ui/messenger.dart';
 import '../../../../core/utils/format.dart';
 import '../../../../shared/widgets/app_widgets.dart';
 import '../../../auth/data/auth_service.dart';
-import '../../../home/data/mock_data.dart';
+import '../../../catalog/domain/models/catalog_models.dart';
 import '../../domain/models/chat.dart';
 
 /// Buka percakapan dengan teknisi. Chat hanya ada setelah teknisi menerima pesanan, dan

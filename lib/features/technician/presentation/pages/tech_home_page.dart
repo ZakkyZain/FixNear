@@ -4,8 +4,8 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/format.dart';
 import '../../../../shared/widgets/app_widgets.dart';
 import '../../../auth/data/auth_service.dart';
-import '../../../home/data/notification_store.dart';
-import '../../../home/presentation/pages/notifications_page.dart';
+import '../../../notifications/data/notification_store.dart';
+import '../../../notifications/presentation/pages/notifications_page.dart';
 import '../../domain/models/job.dart';
 import '../widgets/job_card.dart';
 import 'tech_job_detail_page.dart';
@@ -89,7 +89,7 @@ class _TechHomePageState extends State<TechHomePage> {
                   ),
                   Switch(
                     value: _online,
-                    activeColor: AppColors.teal,
+                    activeThumbColor: AppColors.teal,
                     onChanged: _toggleOnline,
                   ),
                 ],

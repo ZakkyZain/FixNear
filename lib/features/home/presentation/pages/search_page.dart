@@ -3,8 +3,8 @@ import 'package:flutter/material.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/format.dart';
 import '../../../../shared/widgets/app_widgets.dart';
-import '../../data/catalog_store.dart';
-import '../../data/subpage_data.dart';
+import '../../../catalog/data/catalog_store.dart';
+import '../../../catalog/domain/models/catalog_models.dart';
 import 'service_detail_page.dart';
 import 'technician_profile_page.dart';
 

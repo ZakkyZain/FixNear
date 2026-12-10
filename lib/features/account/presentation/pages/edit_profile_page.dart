@@ -4,7 +4,7 @@ import 'package:latlong2/latlong.dart';
 
 import '../../../../core/state/user_location.dart';
 import '../../../../core/theme/app_theme.dart';
-import '../../../home/data/catalog_store.dart';
+import '../../../catalog/data/catalog_store.dart';
 import '../../../../core/utils/format.dart';
 import '../../../../shared/widgets/app_widgets.dart';
 import '../../../../shared/widgets/map_preview.dart';
@@ -283,7 +283,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
         Text('Kategori keahlian', style: AppText.body(12, weight: FontWeight.w700)),
         const SizedBox(height: 6),
         DropdownButtonFormField<String>(
-          value: _categories.contains(_category) ? _category : null,
+          initialValue: _categories.contains(_category) ? _category : null,
           isExpanded: true,
           hint: Text(_categories.isEmpty ? 'Memuat kategori…' : 'Pilih kategori', style: AppText.body(14, color: AppColors.mute)),
           icon: const Icon(Icons.keyboard_arrow_down_rounded),

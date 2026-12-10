@@ -12,17 +12,17 @@ import '../../../../shared/widgets/app_widgets.dart';
 import '../../../orders/domain/models/order.dart';
 import '../../../tracking/domain/models/place.dart';
 import '../../../tracking/presentation/pages/location_picker_page.dart';
-import '../../data/mock_data.dart';
-import '../../data/subpage_data.dart';
+import '../../../catalog/domain/models/catalog_models.dart';
+import '../../../catalog/data/catalog_queries.dart';
 import 'categories_page.dart';
 import 'nearby_technicians_page.dart';
-import 'notifications_page.dart';
+import '../../../notifications/presentation/pages/notifications_page.dart';
 import 'search_page.dart';
 import 'service_detail_page.dart';
 import 'service_list_page.dart';
 import 'technician_profile_page.dart';
-import '../../data/catalog_store.dart';
-import '../../data/notification_store.dart';
+import '../../../catalog/data/catalog_store.dart';
+import '../../../notifications/data/notification_store.dart';
 
 void _open(BuildContext context, Widget page) {
   Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
@@ -30,12 +30,31 @@ void _open(BuildContext context, Widget page) {
 
 /// Buka profil teknisi dengan layanannya sudah tersorot (layanan populer dan banner promo).
 Future<void> _openTechnicianService(BuildContext context, String techId, String slug) async {
-  try {
-    final tech = await CatalogStore.fetchTechnician(techId);
-    if (context.mounted) _open(context, TechnicianProfilePage(tech: tech, initialServiceSlug: slug));
-  } on ApiException catch (e) {
-    showToast(e.message);
+  // Teknisi sudah ada di daftar terdekat: buka langsung tanpa menunggu jaringan.
+  final cached = CatalogStore.cachedTechnician(techId);
+  if (cached != null) {
+    _open(context, TechnicianProfilePage(tech: cached, initialServiceSlug: slug));
+    return;
   }
+  showDialog<void>(
+    context: context,
+    barrierDismissible: false,
+    builder: (_) => const Center(child: CircularProgressIndicator()),
+  );
+  Technician? tech;
+  String? error;
+  try {
+    tech = await CatalogStore.fetchTechnician(techId);
+  } catch (e) {
+    error = e is ApiException ? e.message : 'Gagal memuat teknisi';
+  }
+  if (!context.mounted) return;
+  Navigator.of(context, rootNavigator: true).pop();
+  if (tech == null) {
+    showToast(error ?? 'Gagal memuat teknisi');
+    return;
+  }
+  _open(context, TechnicianProfilePage(tech: tech, initialServiceSlug: slug));
 }
 
 Future<void> _openPopular(BuildContext context, ServiceEntry s) async {
@@ -355,7 +374,8 @@ class _PromoCard extends StatefulWidget {
 }
 
 class _PromoCardState extends State<_PromoCard> {
-  static const _height = 150.0;
+  /// Rasio gambar banner (1200 x 514), supaya teks di dalam gambar tidak terpotong.
+  static const _ratio = 1200 / 514;
 
   final _controller = PageController();
   Timer? _timer;
@@ -408,17 +428,19 @@ class _PromoCardState extends State<_PromoCard> {
           padding: const EdgeInsets.only(bottom: 20),
           child: Column(
             children: [
-              SizedBox(
-                height: _height,
-                child: Listener(
-                  onPointerDown: (_) => _touching = true,
-                  onPointerUp: (_) => _touching = false,
-                  onPointerCancel: (_) => _touching = false,
-                  child: PageView.builder(
-                    controller: _controller,
-                    itemCount: promos.length,
-                    onPageChanged: (i) => setState(() => _page = i),
-                    itemBuilder: (_, i) => _slide(promos[i]),
+              LayoutBuilder(
+                builder: (context, c) => SizedBox(
+                  height: (c.maxWidth - 4) / _ratio,
+                  child: Listener(
+                    onPointerDown: (_) => _touching = true,
+                    onPointerUp: (_) => _touching = false,
+                    onPointerCancel: (_) => _touching = false,
+                    child: PageView.builder(
+                      controller: _controller,
+                      itemCount: promos.length,
+                      onPageChanged: (i) => setState(() => _page = i),
+                      itemBuilder: (_, i) => _slide(promos[i]),
+                    ),
                   ),
                 ),
               ),
@@ -448,47 +470,39 @@ class _PromoCardState extends State<_PromoCard> {
     );
   }
 
+  /// Judul dan ajakan pesan sudah tertulis di gambar banner, jadi kartu hanya menampilkan gambarnya.
   Widget _slide(PromoEntry promo) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 2),
-      child: AppCard(
-        padding: EdgeInsets.zero,
-        onTap: () => _openPromo(promo),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(
-              child: promo.imageUrl != null
-                  ? Image.network(
-                      promo.imageUrl!,
-                      width: double.infinity,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => const ImageSlot(height: 88, radius: 0),
-                    )
-                  : const ImageSlot(height: 88, radius: 0),
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      promo.title,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppText.body(14, weight: FontWeight.w700, height: 1.3),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Text(
-                    '${promo.cta} →',
-                    style: AppText.body(13, weight: FontWeight.w700).copyWith(decoration: TextDecoration.underline),
-                  ),
-                ],
-              ),
-            ),
-          ],
+      child: Semantics(
+        label: promo.title,
+        button: true,
+        child: AppCard(
+          padding: EdgeInsets.zero,
+          onTap: () => _openPromo(promo),
+          child: promo.imageUrl != null
+              ? Image.network(
+                  promo.imageUrl!,
+                  width: double.infinity,
+                  height: double.infinity,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, __, ___) => _titleOnly(promo),
+                )
+              : _titleOnly(promo),
         ),
+      ),
+    );
+  }
+
+  /// Cadangan bila gambar banner belum ada atau gagal dimuat.
+  Widget _titleOnly(PromoEntry promo) {
+    return Container(
+      color: AppColors.tealDark,
+      alignment: Alignment.centerLeft,
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      child: Text(
+        promo.title,
+        style: AppText.display(20, weight: FontWeight.w700, color: Colors.white, height: 1.25),
       ),
     );
   }
@@ -668,7 +682,7 @@ class _ServiceRow extends StatelessWidget {
         ),
         child: Row(
           children: [
-            const ImageSlot(width: 56, height: 56),
+            ServiceImage(url: service.imageUrl, width: 56, height: 56),
             const SizedBox(width: 12),
             Expanded(
               child: Column(

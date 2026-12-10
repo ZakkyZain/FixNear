@@ -6,7 +6,7 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/ui/messenger.dart';
 import '../../../../core/utils/format.dart';
 import '../../../../shared/widgets/app_widgets.dart';
-import '../../../home/data/subpage_data.dart';
+import '../../../catalog/domain/models/catalog_models.dart';
 
 /// Layanan dan harga yang ditawarkan teknisi sendiri. Pelanggan melihat dan memilihnya di profil teknisi.
 class TechServicesPage extends StatefulWidget {

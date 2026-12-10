@@ -6,11 +6,11 @@ import '../../../../shared/widgets/app_widgets.dart';
 import '../../../../shared/widgets/order_widgets.dart';
 import '../../../booking/presentation/pages/booking_flow.dart';
 import '../../../chat/presentation/pages/chat_room_page.dart';
-import '../../data/mock_data.dart';
-import '../../data/subpage_data.dart';
+import '../../../catalog/domain/models/catalog_models.dart';
+import '../../../catalog/data/catalog_queries.dart';
 import '../../../../core/ui/messenger.dart';
 import '../../../../shared/widgets/user_avatar.dart';
-import '../../data/catalog_store.dart';
+import '../../../catalog/data/catalog_store.dart';
 
 class TechnicianProfilePage extends StatefulWidget {
   const TechnicianProfilePage({super.key, required this.tech, this.initialServiceSlug});

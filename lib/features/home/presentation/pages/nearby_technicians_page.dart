@@ -7,12 +7,12 @@ import '../../../../core/state/user_location.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/app_widgets.dart';
 import '../../../../shared/widgets/order_widgets.dart';
-import '../../data/subpage_data.dart';
+import '../../../catalog/domain/models/catalog_models.dart';
 import 'technician_profile_page.dart';
 import '../../../../core/api/api_client.dart';
 import '../../../../core/ui/messenger.dart';
 import '../../../../shared/widgets/user_avatar.dart';
-import '../../data/catalog_store.dart';
+import '../../../catalog/data/catalog_store.dart';
 
 class NearbyTechniciansPage extends StatefulWidget {
   const NearbyTechniciansPage({super.key, this.pickMode = false, this.serviceSlug});

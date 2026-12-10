@@ -12,18 +12,9 @@ class AppLogo extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Container(
-          width: 36,
-          height: 36,
-          decoration: BoxDecoration(
-            color: onDark ? Colors.white : AppColors.teal,
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: Icon(
-            Icons.home_repair_service_rounded,
-            size: 20,
-            color: onDark ? AppColors.teal : Colors.white,
-          ),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(10),
+          child: Image.asset('assets/images/app_logo.png', width: 40, height: 40, fit: BoxFit.cover),
         ),
         const SizedBox(width: 10),
         Text(
@@ -432,6 +423,32 @@ class UnderlineTabs extends StatelessWidget {
               ),
             ),
         ],
+      ),
+    );
+  }
+}
+
+/// Gambar layanan dari server; ikon abu-abu bila belum ada atau gagal dimuat.
+class ServiceImage extends StatelessWidget {
+  const ServiceImage({super.key, required this.url, this.width, required this.height, this.radius = 10});
+
+  final String? url;
+  final double? width;
+  final double height;
+  final double radius;
+
+  @override
+  Widget build(BuildContext context) {
+    final placeholder = ImageSlot(width: width, height: height, radius: radius);
+    if (url == null) return placeholder;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(radius),
+      child: Image.network(
+        url!,
+        width: width ?? double.infinity,
+        height: height,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => placeholder,
       ),
     );
   }

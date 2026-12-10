@@ -5,8 +5,9 @@ import '../../../../core/utils/format.dart';
 import '../../../../shared/widgets/app_widgets.dart';
 import '../../../../shared/widgets/order_widgets.dart';
 import '../../../booking/presentation/pages/booking_flow.dart';
-import '../../data/subpage_data.dart';
-import '../../data/catalog_store.dart';
+import '../../../catalog/domain/models/catalog_models.dart';
+import '../../../catalog/data/catalog_queries.dart';
+import '../../../catalog/data/catalog_store.dart';
 
 class ServiceDetailPage extends StatefulWidget {
   const ServiceDetailPage({super.key, required this.service});
@@ -66,7 +67,7 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
           children: [
             const SubPageBar(title: 'Detail layanan'),
             const SizedBox(height: 16),
-            const ImageSlot(height: 180, radius: 10),
+            ServiceImage(url: s.imageUrl, height: 180),
             const SizedBox(height: 16),
             Text(s.name, style: AppText.display(22, spacing: -0.4)),
             const SizedBox(height: 4),

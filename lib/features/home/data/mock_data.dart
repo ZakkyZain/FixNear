@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../../../core/utils/format.dart';
 import 'catalog_store.dart';
 
 class CategoryItem {

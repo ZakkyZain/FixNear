@@ -2,8 +2,8 @@ import 'dart:async';
 
 import '../api/api_client.dart';
 import '../../features/chat/domain/models/chat.dart';
-import '../../features/home/data/catalog_store.dart';
-import '../../features/home/data/notification_store.dart';
+import '../../features/catalog/data/catalog_store.dart';
+import '../../features/notifications/data/notification_store.dart';
 import '../../features/orders/domain/models/order.dart';
 import '../../features/technician/domain/models/job.dart';
 

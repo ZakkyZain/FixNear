@@ -7,7 +7,7 @@ import '../../../auth/data/auth_service.dart';
 import '../../../auth/presentation/pages/login_page.dart';
 import '../../../chat/presentation/pages/chat_page.dart';
 import '../../../orders/presentation/pages/orders_page.dart';
-import '../../data/catalog_store.dart';
+import '../../../catalog/data/catalog_store.dart';
 import 'home_page.dart';
 
 class MainShell extends StatefulWidget {

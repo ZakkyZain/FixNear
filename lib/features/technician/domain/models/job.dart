@@ -5,6 +5,7 @@ import '../../../../core/api/api_client.dart';
 import '../../../../core/ui/messenger.dart';
 import '../../../../core/utils/geo.dart';
 import '../../data/location_publisher.dart';
+import 'wallet.dart';
 
 enum JobStatus { incoming, accepted, onTheWay, working, done }
 
@@ -151,6 +152,7 @@ class TechJobStore {
     TechLocationPublisher.stop();
     jobs.value = [];
     stats.value = null;
+    WalletStore.clear();
   }
 
   static List<TechJob> _parse(Map<String, dynamic> data) {

@@ -4,7 +4,8 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/format.dart';
 import '../../../../shared/widgets/app_widgets.dart';
 import '../../../../shared/widgets/order_widgets.dart';
-import '../../data/subpage_data.dart';
+import '../../../catalog/domain/models/catalog_models.dart';
+import '../../../catalog/data/catalog_queries.dart';
 import 'service_detail_page.dart';
 
 class ServiceListPage extends StatefulWidget {
@@ -116,7 +117,7 @@ class _ServiceCard extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const ImageSlot(width: 72, height: 72),
+              ServiceImage(url: service.imageUrl, width: 72, height: 72),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
