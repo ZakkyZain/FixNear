@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
@@ -235,8 +234,8 @@ class _TrackingPageState extends State<TrackingPage> {
                         ],
                       ),
                     MarkerLayer(markers: markers),
-                    SimpleAttributionWidget(
-                      source: const Text('OpenStreetMap contributors'),
+                    const SimpleAttributionWidget(
+                      source: Text('OpenStreetMap contributors'),
                       alignment: Alignment.bottomLeft,
                     ),
                   ],
