@@ -10,18 +10,70 @@ import 'app_widgets.dart';
 
 /// Petunjuk bayar untuk pesanan non-tunai: kode QR (QRIS), aplikasi e-wallet, atau nomor virtual account bank.
 /// Tampilan simulasi: belum tersambung ke penyedia pembayaran sungguhan.
-class PaymentInstructions extends StatelessWidget {
-  const PaymentInstructions({super.key, required this.method, required this.orderCode, required this.total});
+class PaymentInstructions extends StatefulWidget {
+  const PaymentInstructions({
+    super.key,
+    required this.method,
+    required this.orderCode,
+    required this.total,
+    this.paid = false,
+    this.onPay,
+  });
 
   final String method;
   final String orderCode;
   final int total;
 
+  /// Sudah dibayar: yang tampil hanya keterangan lunas, bukan petunjuk bayar.
+  final bool paid;
+
+  /// Aksi tombol "Bayar sekarang". Null = tombol tidak ditampilkan.
+  final Future<void> Function()? onPay;
+
+  @override
+  State<PaymentInstructions> createState() => _PaymentInstructionsState();
+}
+
+class _PaymentInstructionsState extends State<PaymentInstructions> {
+  bool _busy = false;
+
+  Future<void> _pay() async {
+    setState(() => _busy = true);
+    try {
+      await widget.onPay!();
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final m = PaymentMethod.byLabel(method);
+    final m = PaymentMethod.byLabel(widget.method);
     if (m == null || m.kind == PaymentKind.cash) return const SizedBox.shrink();
-    final digits = orderCode.replaceAll(RegExp(r'\D'), '').padLeft(8, '0');
+    if (widget.paid) {
+      return AppCard(
+        color: AppColors.tealSoft,
+        borderColor: AppColors.tealSoftLine,
+        padding: const EdgeInsets.all(14),
+        child: Row(
+          children: [
+            const Icon(Icons.check_circle_rounded, color: AppColors.tealDark),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Pembayaran berhasil', style: AppText.display(15, weight: FontWeight.w700)),
+                  const SizedBox(height: 2),
+                  Text('${m.label} · ${rupiah(widget.total)}', style: AppText.body(12.5, color: AppColors.mute)),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+    final digits = widget.orderCode.replaceAll(RegExp(r'\D'), '').padLeft(8, '0');
 
     return AppCard(
       padding: const EdgeInsets.all(14),
@@ -40,7 +92,7 @@ class PaymentInstructions extends StatelessWidget {
                   border: Border.all(color: AppColors.line),
                 ),
                 child: QrImageView(
-                  data: 'FIXNEAR-QRIS|$orderCode|$total',
+                  data: 'FIXNEAR-QRIS|${widget.orderCode}|${widget.total}',
                   size: 200,
                   backgroundColor: Colors.white,
                 ),
@@ -65,14 +117,18 @@ class PaymentInstructions extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text('Total bayar', style: AppText.body(13, color: AppColors.mute)),
-              Text(rupiah(total), style: AppText.display(15, weight: FontWeight.w800)),
+              Text(rupiah(widget.total), style: AppText.display(15, weight: FontWeight.w800)),
             ],
           ),
           const SizedBox(height: 8),
           Text(
-            'Simulasi: pembayaran belum tersambung ke penyedia sungguhan.',
+            'Simulasi: tombol bayar hanya menandai pesanan lunas, tidak ada uang sungguhan yang berpindah.',
             style: AppText.body(11.5, color: AppColors.mute),
           ),
+          if (widget.onPay != null) ...[
+            const SizedBox(height: 12),
+            PrimaryButton(label: _busy ? 'Memproses...' : 'Bayar sekarang', onPressed: _busy ? null : _pay),
+          ],
         ],
       ),
     );

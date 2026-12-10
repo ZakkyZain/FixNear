@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../../home/data/mock_data.dart';
-import '../../../home/data/subpage_data.dart';
+import '../../../catalog/domain/models/catalog_models.dart';
 import '../../domain/models/booking_draft.dart';
 import 'booking_address_page.dart';
 

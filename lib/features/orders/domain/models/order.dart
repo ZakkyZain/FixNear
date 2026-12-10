@@ -3,7 +3,8 @@ import 'package:image_picker/image_picker.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../../../../core/api/api_client.dart';
-import '../../../home/data/mock_data.dart';
+import '../../../catalog/domain/models/catalog_models.dart';
+import '../../../catalog/data/catalog_queries.dart';
 import '../../../tracking/domain/models/place.dart';
 
 enum OrderStatus { searching, scheduled, onTheWay, working, done, cancelled }
@@ -47,6 +48,7 @@ class OrderRecord {
     this.warrantyUntil,
     this.warrantyClaimed = false,
     this.reviewed = false,
+    this.paid = false,
   });
 
   /// Dari JSON backend. [previous] dipakai untuk mempertahankan data yang hanya ada di perangkat
@@ -120,6 +122,7 @@ class OrderRecord {
       warrantyUntil: _formatDate(j['warranty_until'] as String?),
       warrantyClaimed: (j['warranty_claimed'] as bool? ?? false) || (previous?.warrantyClaimed ?? false),
       reviewed: (j['reviewed'] as bool? ?? false) || (previous?.reviewed ?? false),
+      paid: j['paid'] as bool? ?? false,
     );
   }
 
@@ -183,6 +186,9 @@ class OrderRecord {
   String? warrantyUntil;
   bool warrantyClaimed;
   bool reviewed;
+
+  /// Sudah dibayar lewat aplikasi (atau tunai yang sudah diterima teknisi).
+  final bool paid;
 
   bool get isActive =>
       status == OrderStatus.searching ||

@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/app_widgets.dart';
 import '../../../../shared/widgets/order_widgets.dart';
-import '../../../home/data/mock_data.dart';
+import '../../../catalog/domain/models/catalog_models.dart';
 import '../../../home/presentation/pages/nearby_technicians_page.dart';
 import '../../domain/models/booking_draft.dart';
 import 'booking_summary_page.dart';

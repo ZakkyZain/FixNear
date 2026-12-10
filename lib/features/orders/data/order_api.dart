@@ -44,6 +44,12 @@ class OrderApi {
     }
   }
 
+  /// Bayar pesanan non-tunai (simulasi: server hanya menandai lunas).
+  static Future<void> pay(String code) async {
+    await ApiClient.post('/orders/$code/pay');
+    await OrderStore.refresh();
+  }
+
   static Future<void> cancel(String code, {String? reason}) async {
     await ApiClient.post('/orders/$code/cancel', body: {if (reason != null && reason.isNotEmpty) 'reason': reason});
     await OrderStore.refresh();

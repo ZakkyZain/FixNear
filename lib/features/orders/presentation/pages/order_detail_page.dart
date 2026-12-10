@@ -3,7 +3,9 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../../../../core/api/api_client.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/ui/messenger.dart';
 import '../../../../core/utils/format.dart';
 import '../../../../shared/widgets/app_widgets.dart';
 import '../../../../shared/widgets/map_preview.dart';
@@ -11,13 +13,23 @@ import '../../../../shared/widgets/order_widgets.dart';
 import '../../../../shared/widgets/payment_widgets.dart';
 import '../../../booking/presentation/pages/booking_flow.dart';
 import '../../../chat/presentation/pages/chat_room_page.dart';
-import '../../../home/data/subpage_data.dart';
+import '../../../catalog/data/catalog_queries.dart';
 import '../../../tracking/presentation/pages/tracking_page.dart';
+import '../../data/order_api.dart';
 import '../../domain/models/order.dart';
 import 'cancel_order_page.dart';
 import 'reschedule_page.dart';
 import 'review_page.dart';
 import 'warranty_page.dart';
+
+Future<void> _payOrder(String code) async {
+  try {
+    await OrderApi.pay(code);
+    showToast('Pembayaran berhasil');
+  } on ApiException catch (e) {
+    showToast(e.message);
+  }
+}
 
 class OrderDetailPage extends StatelessWidget {
   const OrderDetailPage({super.key, required this.orderId});
@@ -155,14 +167,27 @@ class OrderDetailPage extends StatelessWidget {
                       SummaryRow(label: 'Paket', value: o.packageLabel),
                       const SizedBox(height: 8),
                       SummaryRow(label: 'Metode', value: o.payment),
+                      const SizedBox(height: 8),
+                      SummaryRow(
+                        label: 'Status',
+                        value: o.paid
+                            ? 'Lunas'
+                            : (o.payment == 'Bayar tunai ke teknisi' ? 'Bayar ke teknisi' : 'Belum dibayar'),
+                      ),
                       const Divider(height: 24, color: AppColors.line),
                       SummaryRow(label: 'Total', value: rupiah(o.price), bold: true),
                     ],
                   ),
                 ),
-                if (o.status != OrderStatus.done && o.status != OrderStatus.cancelled) ...[
+                if (o.status != OrderStatus.cancelled && (o.status != OrderStatus.done || !o.paid)) ...[
                   const SizedBox(height: 12),
-                  PaymentInstructions(method: o.payment, orderCode: o.id, total: o.price),
+                  PaymentInstructions(
+                    method: o.payment,
+                    orderCode: o.id,
+                    total: o.price,
+                    paid: o.paid,
+                    onPay: () => _payOrder(o.id),
+                  ),
                 ],
                 if (o.status == OrderStatus.done && o.warrantyUntil != null) ...[
                   const SizedBox(height: 12),

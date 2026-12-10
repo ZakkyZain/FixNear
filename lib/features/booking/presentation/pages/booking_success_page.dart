@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/api/api_client.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/ui/messenger.dart';
 import '../../../../core/utils/format.dart';
 import '../../../../shared/widgets/app_widgets.dart';
 import '../../../../shared/widgets/order_widgets.dart';
 import '../../../../shared/widgets/payment_widgets.dart';
 import '../../../chat/presentation/pages/chat_room_page.dart';
+import '../../../orders/data/order_api.dart';
 import '../../../orders/domain/models/order.dart';
 import '../../../orders/presentation/pages/order_detail_page.dart';
 import '../../../tracking/presentation/pages/tracking_page.dart';
@@ -14,6 +17,15 @@ class BookingSuccessPage extends StatelessWidget {
   const BookingSuccessPage({super.key, required this.orderId});
 
   final String orderId;
+
+  Future<void> _pay(String code) async {
+    try {
+      await OrderApi.pay(code);
+      showToast('Pembayaran berhasil');
+    } on ApiException catch (e) {
+      showToast(e.message);
+    }
+  }
 
   void _toast(BuildContext context, String message) {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
@@ -115,7 +127,20 @@ class BookingSuccessPage extends StatelessWidget {
               ),
               if (order.status != OrderStatus.cancelled) ...[
                 const SizedBox(height: 12),
-                PaymentInstructions(method: order.payment, orderCode: order.id, total: order.price),
+                // Dengar OrderStore supaya kartu berubah jadi "berhasil" setelah dibayar.
+                ValueListenableBuilder<List<OrderRecord>>(
+                  valueListenable: OrderStore.orders,
+                  builder: (context, _, __) {
+                    final o = OrderStore.find(order.id) ?? order;
+                    return PaymentInstructions(
+                      method: o.payment,
+                      orderCode: o.id,
+                      total: o.price,
+                      paid: o.paid,
+                      onPay: () => _pay(o.id),
+                    );
+                  },
+                ),
               ],
               const SizedBox(height: 24),
               if (live) ...[

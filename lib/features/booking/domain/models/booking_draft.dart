@@ -3,8 +3,8 @@ import 'package:image_picker/image_picker.dart';
 import '../../../../core/state/user_location.dart';
 import '../../../../core/utils/schedule.dart';
 import '../../../orders/data/order_api.dart' show scheduleParam;
-import '../../../home/data/mock_data.dart';
-import '../../../home/data/subpage_data.dart';
+import '../../../catalog/domain/models/catalog_models.dart';
+import '../../../catalog/data/catalog_queries.dart';
 import '../../../tracking/domain/models/place.dart';
 import 'payment_methods.dart';
 
