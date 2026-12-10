@@ -19,7 +19,7 @@ class JobService
         'done' => 'working',
     ];
 
-    public function __construct(private TechnicianFinder $finder, private NotificationService $notifications) {}
+    public function __construct(private TechnicianFinder $finder, private NotificationService $notifications, private WalletService $wallet) {}
 
     /**
      * Order "searching" yang boleh dilihat teknisi: ditugaskan kepadanya, atau belum ada teknisi,
@@ -126,6 +126,9 @@ class JobService
         } else {
             $values['completed_at'] = now();
             $values['warranty_until'] = now()->addDays($order->service->warranty_days)->toDateString();
+            if ($order->payment === Order::CASH) {
+                $values['paid_at'] = now(); // tunai: dibayar langsung ke teknisi saat selesai
+            }
         }
 
         DB::transaction(function () use ($tech, $order, $from, $to, $values) {
@@ -149,7 +152,11 @@ class JobService
             }
         });
 
-        $this->notifications->statusChanged($order->refresh(), $to);
+        $order->refresh();
+        if ($to === 'done') {
+            $this->wallet->settle($order); // sudah dibayar lewat aplikasi: upah masuk dompet
+        }
+        $this->notifications->statusChanged($order, $to);
     }
 
     /** Simpan posisi GPS teknisi; hanya selama order masih berjalan (diterima sampai dikerjakan). */
@@ -174,7 +181,8 @@ class JobService
         $total = (int) (clone $done)->sum('subtotal');
 
         return [
-            'balance' => $total,   // belum ada fitur tarik dana; saldo = total upah pekerjaan selesai
+            'balance' => $this->wallet->balance($tech),   // saldo dompet yang bisa ditarik
+            'total' => $total,                            // seluruh upah pekerjaan selesai (termasuk tunai)
             'done_count' => (clone $done)->count(),
             'today_count' => (clone $done)->where('completed_at', '>=', now()->startOfDay())->count(),
             'rating' => ($avg = $tech->reviewsReceived()->avg('rating')) === null ? null : round((float) $avg, 1),

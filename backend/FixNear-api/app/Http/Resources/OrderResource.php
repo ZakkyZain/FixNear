@@ -51,6 +51,7 @@ class OrderResource extends JsonResource
                 'total' => $this->total,
             ],
             'payment' => $this->payment,
+            'paid' => $this->paid_at !== null,
             'eta_minutes' => $this->eta_minutes,
             'cancel_reason' => $this->cancel_reason,
             'warranty_until' => $this->warranty_until?->toDateString(),

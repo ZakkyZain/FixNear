@@ -15,6 +15,7 @@ use App\Http\Controllers\Api\SyncController;
 use App\Http\Controllers\Api\TechnicianServiceController;
 use App\Http\Controllers\Api\TechnicianController;
 use App\Http\Controllers\Api\TrackingController;
+use App\Http\Controllers\Api\WalletController;
 use Illuminate\Support\Facades\Route;
 
 // Semua rute di sini otomatis berawalan /api.
@@ -65,6 +66,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::put('me/location', [ProfileController::class, 'location']);
         Route::post('orders', [OrderController::class, 'store']);
         Route::get('orders', [OrderController::class, 'index']);
+        Route::post('orders/{code}/pay', [OrderController::class, 'pay'])->where('code', 'FN-[0-9]+');
         Route::post('orders/{code}/cancel', [OrderController::class, 'cancel'])->where('code', 'FN-[0-9]+');
         Route::post('orders/{code}/reschedule', [OrderController::class, 'reschedule'])->where('code', 'FN-[0-9]+');
         Route::post('orders/{code}/photos', [OrderController::class, 'photos'])->where('code', 'FN-[0-9]+');
@@ -78,6 +80,9 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('my-services', [TechnicianServiceController::class, 'store']);
         Route::put('my-services/{slug}', [TechnicianServiceController::class, 'update']);
         Route::delete('my-services/{slug}', [TechnicianServiceController::class, 'destroy']);
+
+        Route::get('wallet', [WalletController::class, 'show']);
+        Route::post('wallet/withdraw', [WalletController::class, 'withdraw']);
 
         Route::get('reviews/mine', [ReviewController::class, 'mine']);
         Route::get('jobs', [JobController::class, 'index']);

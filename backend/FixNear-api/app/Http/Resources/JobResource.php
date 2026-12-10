@@ -49,6 +49,7 @@ class JobResource extends JsonResource
             'distance_km' => round(app(JobService::class)->distanceKm($tech, $this->resource), 1),
             'fee' => $this->subtotal,
             'payment' => $this->payment,
+            'paid' => $this->paid_at !== null,
             'photos_count' => (int) $this->photos_count,
             'assigned_to_me' => $mine,
             'completed_at' => $this->completed_at?->format('Y-m-d H:i:s'),

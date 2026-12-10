@@ -15,6 +15,10 @@ return [
         'Bayar tunai ke teknisi',
     ],
 
+    // Penarikan saldo teknisi (simulasi: dana dianggap langsung terkirim).
+    'min_withdraw' => 10000,
+    'banks' => ['BCA', 'BRI', 'BNI', 'Mandiri', 'DANA', 'GoPay', 'ShopeePay'],
+
     // Radius pencarian teknisi (km) untuk pencocokan otomatis dan antrean umum.
     'match_radius_km' => 20,
 

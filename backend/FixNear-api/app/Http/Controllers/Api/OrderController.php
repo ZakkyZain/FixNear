@@ -11,7 +11,9 @@ use App\Http\Resources\OrderResource;
 use App\Enums\OrderStatus;
 use App\Models\Order;
 use App\Models\User;
+use App\Services\NotificationService;
 use App\Services\OrderService;
+use App\Services\WalletService;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -56,6 +58,29 @@ class OrderController extends Controller
         $order = $this->ownOrder($request->user(), $code);
         if (! $this->orders->cancel($order, $request->validated('reason'))) {
             abort(409, 'Pesanan tidak bisa dibatalkan pada status ini');
+        }
+
+        return $this->respond($request->user(), $code);
+    }
+
+    /**
+     * POST /orders/{code}/pay - tandai pesanan non-tunai sudah dibayar (simulasi, tanpa penyedia pembayaran).
+     * Aman dipanggil berulang. Bila pesanan sudah selesai, upah teknisi langsung masuk dompetnya.
+     */
+    public function pay(Request $request, string $code, WalletService $wallet, NotificationService $notifications): JsonResponse
+    {
+        $order = $this->ownOrder($request->user(), $code);
+        if ($order->status === OrderStatus::Cancelled) {
+            abort(409, 'Pesanan sudah dibatalkan');
+        }
+        if ($order->payment === Order::CASH) {
+            abort(422, 'Pesanan tunai dibayar langsung ke teknisi');
+        }
+
+        if ($order->paid_at === null) {
+            $order->forceFill(['paid_at' => now()])->save();
+            $wallet->settle($order);
+            $notifications->send($order->technician_id, 'Pembayaran diterima', 'Pelanggan sudah membayar pesanan '.$order->code.'.', 'notifications', 'Pesanan', $order->code);
         }
 
         return $this->respond($request->user(), $code);

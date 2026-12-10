@@ -17,6 +17,9 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 ])]
 class Order extends Model
 {
+    /** Metode bayar langsung ke teknisi: tidak lewat aplikasi, jadi tidak masuk dompet teknisi. */
+    public const CASH = 'Bayar tunai ke teknisi';
+
     protected function casts(): array
     {
         return [
@@ -24,6 +27,7 @@ class Order extends Model
             'asap' => 'boolean',
             'scheduled_at' => 'datetime',
             'completed_at' => 'datetime',
+            'paid_at' => 'datetime',
             'warranty_until' => 'date',
             'warranty_claimed' => 'boolean',
             'latitude' => 'float',

@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\Support\Media;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -21,7 +22,7 @@ class ServiceResource extends JsonResource
             'orders' => $this->orders_count,
             'warranty_days' => $this->warranty_days,
             'description' => $this->description,
-            'image_url' => $this->imageUrl(),
+            'image_url' => $this->imageUrl() ?? Media::categoryDefault($this->category->name),
             'technician' => $this->whenLoaded('technician', fn () => $this->technician
                 ? ['id' => $this->technician->id, 'name' => $this->technician->name] : null),
             // includes dan packages hanya ikut bila relasi paket dimuat (detail=1 atau halaman detail).

@@ -7,6 +7,7 @@ use App\Models\Order;
 use App\Models\Review;
 use App\Models\Service;
 use App\Models\User;
+use App\Services\WalletService;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 
@@ -80,6 +81,7 @@ class FictionalDataSeeder extends Seeder
             }
             $this->varyPrices($tech);
             $this->history($tech, $customers);
+            $this->withdrawSome($tech);
             $min = Service::where('technician_id', $tech->id)->min('price');
             $tech->technicianProfile->update(['rate_from' => $min ?: 0]);
         });
@@ -137,6 +139,19 @@ class FictionalDataSeeder extends Seeder
         return $user;
     }
 
+    /** Sebagian teknisi fiksi pernah menarik saldo, supaya riwayat dompet ada isinya. */
+    private function withdrawSome(User $tech): void
+    {
+        $wallet = app(WalletService::class);
+        $balance = $wallet->balance($tech);
+        if ($balance < 100000 || mt_rand(1, 100) > 60) {
+            return;
+        }
+        $banks = config('fixnear.banks');
+        $amount = (int) (floor($balance * mt_rand(30, 60) / 100 / 1000) * 1000);
+        $wallet->withdraw($tech, $amount, $banks[array_rand($banks)], (string) mt_rand(1000000000, 9999999999), $tech->name);
+    }
+
     /** Harga tiap teknisi sedikit berbeda (-10% sampai +15%, dibulatkan ke 5 ribu). */
     private function varyPrices(User $tech): void
     {
@@ -173,10 +188,11 @@ class FictionalDataSeeder extends Seeder
                     'total' => $service->price + $travel + $appFee, 'payment' => $payments[array_rand($payments)], 'status' => 'done',
                 ]);
                 $order->forceFill([
-                    'completed_at' => $done, 'warranty_until' => $done->copy()->addDays($service->warranty_days)->toDateString(),
+                    'completed_at' => $done, 'paid_at' => $done, 'warranty_until' => $done->copy()->addDays($service->warranty_days)->toDateString(),
                     'created_at' => $done->copy()->subHours(2), 'updated_at' => $done,
                 ])->save();
                 $order->forceFill(['code' => 'FN-'.str_pad((string) $order->id, 4, '0', STR_PAD_LEFT)])->save();
+                app(WalletService::class)->settle($order); // non-tunai: upah masuk dompet teknisi
                 $service->increment('orders_count');
 
                 // 80% pesanan diulas; nilai condong 4-5 bintang.

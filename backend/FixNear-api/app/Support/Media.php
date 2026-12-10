@@ -19,6 +19,14 @@ class Media
         return $file ? url("/api/media/{$folder}/{$file}") : null;
     }
 
+    /** Gambar bawaan per kategori: storage/app/public/services/{slug-kategori}.jpg (mis. servis-ac.jpg), bila ada. */
+    public static function categoryDefault(string $category): ?string
+    {
+        $file = Str::slug($category).'.jpg';
+
+        return Storage::disk('public')->exists("services/{$file}") ? self::url('services', $file) : null;
+    }
+
     /** Simpan dengan nama acak (ekstensi diambil dari isi file, bukan dari nama kiriman klien). */
     public static function store(UploadedFile $file, string $folder): string
     {
