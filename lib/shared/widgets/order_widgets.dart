@@ -107,31 +107,38 @@ class SummaryRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-            label,
-            style: AppText.body(
-              bold ? 14 : 13,
-              weight: bold ? FontWeight.w700 : FontWeight.w500,
-              color: bold ? AppColors.ink : AppColors.mute,
+    // Label panjang (mis. "Isi Freon & Cek Kebocoran AC · Nama") turun baris dan dibatasi 60% lebar,
+    // supaya nilai di kanan (mis. "Rp 250.000") selalu punya ruang dan tidak terpotong atau overflow.
+    return LayoutBuilder(
+      builder: (context, c) => Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: c.maxWidth * 0.6),
+            child: Text(
+              label,
+              style: AppText.body(
+                bold ? 14 : 13,
+                weight: bold ? FontWeight.w700 : FontWeight.w500,
+                color: bold ? AppColors.ink : AppColors.mute,
+              ),
             ),
-        ),
-        // Nilai panjang (mis. alamat) turun baris dan rata kanan, tidak melebihi lebar kartu.
-        const SizedBox(width: 16),
-        Expanded(
-          child: Text(
-          value,
-          textAlign: TextAlign.right,
-          style: AppText.body(
-            bold ? 15 : 13,
-            weight: bold ? FontWeight.w800 : FontWeight.w700,
-            color: color ?? AppColors.ink,
           ),
+          // Nilai panjang (mis. alamat) turun baris dan rata kanan, tidak melebihi lebar kartu.
+          const SizedBox(width: 16),
+          Expanded(
+            child: Text(
+              value,
+              textAlign: TextAlign.right,
+              style: AppText.body(
+                bold ? 15 : 13,
+                weight: bold ? FontWeight.w800 : FontWeight.w700,
+                color: color ?? AppColors.ink,
+              ),
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
