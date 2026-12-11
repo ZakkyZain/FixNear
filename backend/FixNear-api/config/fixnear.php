@@ -5,8 +5,7 @@ return [
     'travel_fee' => 10000,
     'app_fee' => 5000,
 
-    // Kode voucher => potongan (rupiah).
-    'vouchers' => ['FIXHEMAT' => 15000],
+    // Voucher disimpan di tabel `vouchers` (lihat Voucher::problemFor).
 
     // Metode pembayaran yang diterima server (sama dengan pilihan di aplikasi).
     'payments' => [

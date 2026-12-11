@@ -7,6 +7,7 @@ use App\Models\Order;
 use App\Models\OrderPhoto;
 use App\Models\Service;
 use App\Models\User;
+use App\Models\Voucher;
 use App\Support\Geo;
 use App\Support\Media;
 use Carbon\CarbonInterface;
@@ -64,7 +65,15 @@ class OrderService
         $unitPrice = $service->price + $package->add_on;
         $subtotal = $unitPrice * $units;
         $voucher = isset($data['voucher']) && $data['voucher'] !== '' ? strtoupper($data['voucher']) : null;
-        $discount = $voucher ? (int) config("fixnear.vouchers.{$voucher}", 0) : 0;
+        $discount = 0;
+        if ($voucher) {
+            $row = Voucher::where('code', $voucher)->first();
+            $problem = $row ? $row->problemFor($customer, $subtotal) : 'Kode voucher tidak berlaku';
+            if ($problem) {
+                abort(422, $problem);
+            }
+            $discount = $row->discount;
+        }
         $travel = (int) config('fixnear.travel_fee');
         $appFee = (int) config('fixnear.app_fee');
 

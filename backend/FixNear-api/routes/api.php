@@ -1,6 +1,8 @@
 <?php
 
+use App\Http\Controllers\Api\AddressController;
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\FavoriteController;
 use App\Http\Controllers\Api\CategoryController;
 use App\Http\Controllers\Api\JobController;
 use App\Http\Controllers\Api\MediaController;
@@ -15,6 +17,7 @@ use App\Http\Controllers\Api\SyncController;
 use App\Http\Controllers\Api\TechnicianServiceController;
 use App\Http\Controllers\Api\TechnicianController;
 use App\Http\Controllers\Api\TrackingController;
+use App\Http\Controllers\Api\VoucherController;
 use App\Http\Controllers\Api\WalletController;
 use Illuminate\Support\Facades\Route;
 
@@ -28,6 +31,7 @@ Route::get('categories', [CategoryController::class, 'index']);
 Route::get('promos', [PromoController::class, 'index']);
 Route::get('services', [ServiceController::class, 'index']);
 Route::get('services/popular', [ServiceController::class, 'popular']);
+Route::get('services/offers', [ServiceController::class, 'offers']);
 Route::get('services/{slug}', [ServiceController::class, 'show'])->where('slug', '[a-z0-9-]+');
 
 Route::middleware('throttle:30,1')->group(function () {
@@ -64,6 +68,19 @@ Route::middleware('auth:sanctum')->group(function () {
 
     Route::middleware('role:customer')->group(function () {
         Route::put('me/location', [ProfileController::class, 'location']);
+        Route::put('me/payment', [ProfileController::class, 'payment']);
+
+        Route::get('addresses', [AddressController::class, 'index']);
+        Route::post('addresses', [AddressController::class, 'store']);
+        Route::put('addresses/{id}', [AddressController::class, 'update'])->whereNumber('id');
+        Route::delete('addresses/{id}', [AddressController::class, 'destroy'])->whereNumber('id');
+
+        Route::get('vouchers', [VoucherController::class, 'index']);
+        Route::post('vouchers/check', [VoucherController::class, 'check']);
+
+        Route::get('favorites', [FavoriteController::class, 'index']);
+        Route::post('favorites/{id}', [FavoriteController::class, 'store'])->whereNumber('id');
+        Route::delete('favorites/{id}', [FavoriteController::class, 'destroy'])->whereNumber('id');
         Route::post('orders', [OrderController::class, 'store']);
         Route::get('orders', [OrderController::class, 'index']);
         Route::post('orders/{code}/pay', [OrderController::class, 'pay'])->where('code', 'FN-[0-9]+');

@@ -43,6 +43,41 @@ class ServiceController extends Controller
         return response()->json(['services' => ServiceResource::collection($query->limit($limit)->get())]);
     }
 
+    /**
+     * GET /services/offers?category= - layanan milik teknisi (bukan katalog), untuk halaman kategori.
+     * Urutan: teknisi online dulu, lalu rating (dihaluskan), lalu paling banyak dipesan.
+     * Rating di tiap baris adalah rating teknisinya dari ulasan.
+     */
+    public function offers(Request $request): JsonResponse
+    {
+        $query = Service::with(['category', 'technician.technicianProfile'])
+            ->whereNotNull('technician_id')->where('active', true)
+            ->whereHas('technician', fn ($q) => $q->where('status', 'active')->whereHas('technicianProfile'));
+        if (($cat = trim((string) $request->query('category', ''))) !== '') {
+            $query->whereHas('category', fn ($c) => $c->where('name', $cat));
+        }
+        $services = $query->get();
+
+        $stats = Review::whereIn('technician_id', $services->pluck('technician_id')->unique())
+            ->groupBy('technician_id')->selectRaw('technician_id, COUNT(*) as c, AVG(rating) as a')->get()->keyBy('technician_id');
+        $avg = fn (Service $s) => (float) ($stats[$s->technician_id]->a ?? 0);
+        $smooth = fn (Service $s) => ($avg($s) * (int) ($stats[$s->technician_id]->c ?? 0) + 4.0 * 5) / ((int) ($stats[$s->technician_id]->c ?? 0) + 5);
+
+        $sorted = $services->sortBy([
+            fn ($a, $b) => (int) $b->technician->technicianProfile->online <=> (int) $a->technician->technicianProfile->online,
+            fn ($a, $b) => $smooth($b) <=> $smooth($a),
+            fn ($a, $b) => $b->orders_count <=> $a->orders_count,
+            fn ($a, $b) => $a->id <=> $b->id,
+        ])->take(60)->values();
+
+        return response()->json(['services' => $sorted->map(
+            fn (Service $s) => array_merge((new ServiceResource($s))->resolve(), [
+                'rating' => round($avg($s), 1),
+                'online' => (bool) $s->technician->technicianProfile->online,
+            ])
+        )->all()]);
+    }
+
     /** GET /services/popular - 3 jenis layanan terpopuler dari semua teknisi (lihat PopularServices). */
     public function popular(PopularServices $popular): JsonResponse
     {

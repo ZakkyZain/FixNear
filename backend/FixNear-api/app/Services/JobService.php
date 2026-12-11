@@ -87,7 +87,11 @@ class JobService
         $this->notifications->accepted($order->refresh());
     }
 
-    /** Tolak job. Order dioper ke teknisi terdekat berikutnya, atau kembali ke antrean umum. */
+    /**
+     * Tolak job. Pelanggan sudah memilih teknisi ini, jadi pesanan yang ditujukan kepadanya dibatalkan dan
+     * pelanggan diberi tahu agar bisa memilih teknisi lain. Pesanan di antrean umum (tanpa teknisi) hanya
+     * disembunyikan dari teknisi yang menolak.
+     */
     public function decline(User $tech, Order $order): void
     {
         if ($order->status !== OrderStatus::Searching) {
@@ -96,19 +100,21 @@ class JobService
 
         DB::transaction(function () use ($tech, $order) {
             DB::table('order_declines')->insertOrIgnore(['order_id' => $order->id, 'technician_id' => $tech->id]);
-            $skip = DB::table('order_declines')->where('order_id', $order->id)->pluck('technician_id')->all();
+            if ($order->technician_id !== $tech->id) {
+                return;
+            }
 
-            $category = $order->service->category->name;
-            $next = $this->finder
-                ->near($order->latitude, $order->longitude, $category, (float) config('fixnear.match_radius_km'))
-                ->first(fn (array $row) => ! in_array($row['user']->id, $skip, true) && $this->finder->isAvailable($row['user']))['user'] ?? null;
-
-            Order::whereKey($order->id)
-                ->where('status', OrderStatus::Searching->value)
-                ->update(['technician_id' => $next?->id, 'eta_minutes' => null]);
-
-            if ($next !== null) {
-                $this->notifications->newJob($order->refresh());
+            $cancelled = Order::whereKey($order->id)
+                ->where('status', OrderStatus::Searching->value)->where('technician_id', $tech->id)
+                ->update(['status' => OrderStatus::Cancelled->value, 'cancel_reason' => 'Ditolak teknisi', 'eta_minutes' => null]);
+            if ($cancelled) {
+                $order->loadMissing('service');
+                $this->notifications->send(
+                    $order->customer_id,
+                    'Pesanan ditolak teknisi',
+                    "{$tech->name} belum bisa menerima {$order->service->name} ({$order->code}). Silakan pilih teknisi lain.",
+                    'cancel', 'Pesanan', $order->code,
+                );
             }
         });
     }

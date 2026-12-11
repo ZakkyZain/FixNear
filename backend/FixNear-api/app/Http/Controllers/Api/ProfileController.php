@@ -13,6 +13,7 @@ use App\Support\Media;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
 class ProfileController extends Controller
 {
@@ -49,6 +50,20 @@ class ProfileController extends Controller
         /** @var User $user */
         $user = $request->user();
         $user->forceFill($request->validated())->save();
+
+        return new MeResource($user->fresh('technicianProfile'));
+    }
+
+    /** PUT /me/payment  body: {method}. Metode bayar bawaan pelanggan saat memesan. */
+    public function payment(Request $request): MeResource
+    {
+        $data = $request->validate(
+            ['method' => ['required', Rule::in(config('fixnear.payments'))]],
+            ['method.required' => 'Pilih metode pembayaran', 'method.in' => 'Metode pembayaran tidak dikenal'],
+        );
+        /** @var User $user */
+        $user = $request->user();
+        $user->forceFill(['default_payment' => $data['method']])->save();
 
         return new MeResource($user->fresh('technicianProfile'));
     }

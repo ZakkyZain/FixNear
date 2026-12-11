@@ -32,7 +32,7 @@ class StoreOrderRequest extends FormRequest
             'scheduled_at' => ['exclude_if:asap,true', 'required', 'date_format:Y-m-d H:i'],
             'notes' => ['nullable', 'string', 'max:500'],
             'payment' => ['required', Rule::in(config('fixnear.payments'))],
-            'voucher' => ['nullable', 'string', 'max:20', Rule::in(array_keys(config('fixnear.vouchers')))],
+            'voucher' => ['nullable', 'string', 'max:30', Rule::exists('vouchers', 'code')],
         ];
     }
 
@@ -68,7 +68,7 @@ class StoreOrderRequest extends FormRequest
             'notes.max' => 'Catatan maksimal 500 karakter',
             'payment.required' => 'Pilih metode pembayaran',
             'payment.in' => 'Pilih metode pembayaran',
-            'voucher.in' => 'Kode voucher tidak valid',
+            'voucher.exists' => 'Kode voucher tidak berlaku',
         ];
     }
 }

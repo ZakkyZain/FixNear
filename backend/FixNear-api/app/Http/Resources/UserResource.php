@@ -18,6 +18,7 @@ class UserResource extends JsonResource
             'whatsapp' => $this->whatsapp,
             'status' => $this->status,
             'photo_url' => $this->photoUrl(),
+            'default_payment' => $this->default_payment,
         ];
     }
 }

@@ -7,6 +7,7 @@ use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -46,6 +47,17 @@ class User extends Authenticatable
     public function photoUrl(): ?string
     {
         return Media::url('avatars', $this->photo);
+    }
+
+    public function savedAddresses(): HasMany
+    {
+        return $this->hasMany(SavedAddress::class);
+    }
+
+    /** Teknisi yang ditandai favorit oleh pelanggan ini. */
+    public function favoriteTechnicians(): BelongsToMany
+    {
+        return $this->belongsToMany(self::class, 'favorite_technicians', 'user_id', 'technician_id')->withTimestamps();
     }
 
     public function technicianProfile(): HasOne
