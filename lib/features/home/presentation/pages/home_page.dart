@@ -3,8 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../../auth/data/auth_service.dart';
-import '../../../../core/api/api_client.dart';
-import '../../../../core/ui/messenger.dart';
 import '../../../../core/utils/format.dart';
 import '../../../../core/state/user_location.dart';
 import '../../../../core/theme/app_theme.dart';
@@ -28,38 +26,9 @@ void _open(BuildContext context, Widget page) {
   Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
 }
 
-/// Buka profil teknisi dengan layanannya sudah tersorot (layanan populer dan banner promo).
-Future<void> _openTechnicianService(BuildContext context, String techId, String slug) async {
-  // Teknisi sudah ada di daftar terdekat: buka langsung tanpa menunggu jaringan.
-  final cached = CatalogStore.cachedTechnician(techId);
-  if (cached != null) {
-    _open(context, TechnicianProfilePage(tech: cached, initialServiceSlug: slug));
-    return;
-  }
-  showDialog<void>(
-    context: context,
-    barrierDismissible: false,
-    builder: (_) => const Center(child: CircularProgressIndicator()),
-  );
-  Technician? tech;
-  String? error;
-  try {
-    tech = await CatalogStore.fetchTechnician(techId);
-  } catch (e) {
-    error = e is ApiException ? e.message : 'Gagal memuat teknisi';
-  }
-  if (!context.mounted) return;
-  Navigator.of(context, rootNavigator: true).pop();
-  if (tech == null) {
-    showToast(error ?? 'Gagal memuat teknisi');
-    return;
-  }
-  _open(context, TechnicianProfilePage(tech: tech, initialServiceSlug: slug));
-}
-
 Future<void> _openPopular(BuildContext context, ServiceEntry s) async {
   final id = s.technicianId;
-  if (id != null) await _openTechnicianService(context, id, s.slug);
+  if (id != null) await openTechnicianService(context, id, s.slug);
 }
 
 class HomePage extends StatelessWidget {
@@ -407,7 +376,7 @@ class _PromoCardState extends State<_PromoCard> {
     if (slug == null) return;
     final techId = promo.technicianId;
     if (techId != null) {
-      _openTechnicianService(context, techId, slug);
+      openTechnicianService(context, techId, slug);
       return;
     }
     for (final s in CatalogStore.services.value) {

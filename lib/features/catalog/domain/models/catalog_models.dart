@@ -64,6 +64,7 @@ class ServiceEntry {
     this.technicianId,
     this.technicianName,
     this.imageUrl,
+    this.online = true,
   });
 
   factory ServiceEntry.fromJson(Map<String, dynamic> j) => ServiceEntry(
@@ -85,6 +86,7 @@ class ServiceEntry {
         technicianId: j['technician'] == null ? null : '${j['technician']['id']}',
         technicianName: j['technician']?['name'] as String?,
         imageUrl: j['image_url'] as String?,
+        online: j['online'] as bool? ?? true,
       );
 
   /// Pengganti sementara bila layanan tidak ada di katalog (mis. katalog belum termuat).
@@ -118,6 +120,9 @@ class ServiceEntry {
   final String? technicianId;
   final String? technicianName;
   final String? imageUrl;
+
+  /// Teknisi pemilik layanan sedang online (hanya terisi dari daftar layanan teknisi).
+  final bool online;
 }
 
 class NearbyTechnician {

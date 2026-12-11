@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/api/api_client.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/format.dart';
 import '../../../../shared/widgets/app_widgets.dart';
@@ -11,6 +12,7 @@ import '../../../catalog/data/catalog_queries.dart';
 import '../../../../core/ui/messenger.dart';
 import '../../../../shared/widgets/user_avatar.dart';
 import '../../../catalog/data/catalog_store.dart';
+import '../../../favorite/data/favorite_store.dart';
 
 class TechnicianProfilePage extends StatefulWidget {
   const TechnicianProfilePage({super.key, required this.tech, this.initialServiceSlug});
@@ -34,6 +36,7 @@ class _TechnicianProfilePageState extends State<TechnicianProfilePage> {
   @override
   void initState() {
     super.initState();
+    FavoriteStore.ensureLoaded();
     CatalogStore.technicianServices(widget.tech.id).then((r) {
       if (mounted) setState(() => _own = r);
     });
@@ -79,7 +82,23 @@ class _TechnicianProfilePageState extends State<TechnicianProfilePage> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
           children: [
-            const SubPageBar(title: 'Profil teknisi'),
+            SubPageBar(
+              title: 'Profil teknisi',
+              trailing: ValueListenableBuilder<Set<String>>(
+                valueListenable: FavoriteStore.ids,
+                builder: (context, ids, _) {
+                  final fav = ids.contains(t.id);
+                  return IconButton(
+                    tooltip: fav ? 'Hapus dari favorit' : 'Tambah ke favorit',
+                    onPressed: () => FavoriteStore.toggle(t),
+                    icon: Icon(
+                      fav ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                      color: fav ? AppColors.danger : AppColors.mute,
+                    ),
+                  );
+                },
+              ),
+            ),
             const SizedBox(height: 20),
             Row(
               children: [
@@ -248,4 +267,34 @@ class _Stat extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Buka profil teknisi dengan layanannya sudah tersorot (layanan populer dan banner promo).
+Future<void> openTechnicianService(BuildContext context, String techId, String slug) async {
+  // Teknisi sudah ada di daftar terdekat: buka langsung tanpa menunggu jaringan.
+  final cached = CatalogStore.cachedTechnician(techId);
+  if (cached != null) {
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => TechnicianProfilePage(tech: cached, initialServiceSlug: slug)));
+    return;
+  }
+  showDialog<void>(
+    context: context,
+    barrierDismissible: false,
+    builder: (_) => const Center(child: CircularProgressIndicator()),
+  );
+  Technician? tech;
+  String? error;
+  try {
+    tech = await CatalogStore.fetchTechnician(techId);
+  } catch (e) {
+    error = e is ApiException ? e.message : 'Gagal memuat teknisi';
+  }
+  if (!context.mounted) return;
+  Navigator.of(context, rootNavigator: true).pop();
+  final loaded = tech;
+  if (loaded == null) {
+    showToast(error ?? 'Gagal memuat teknisi');
+    return;
+  }
+  Navigator.of(context).push(MaterialPageRoute(builder: (_) => TechnicianProfilePage(tech: loaded, initialServiceSlug: slug)));
 }

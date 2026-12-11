@@ -2,6 +2,7 @@ import 'package:image_picker/image_picker.dart';
 
 import '../../../../core/state/user_location.dart';
 import '../../../../core/utils/schedule.dart';
+import '../../../auth/data/auth_service.dart';
 import '../../../orders/data/order_api.dart' show scheduleParam;
 import '../../../catalog/domain/models/catalog_models.dart';
 import '../../../catalog/data/catalog_queries.dart';
@@ -15,8 +16,6 @@ class BookingDraft {
     this.chosenTech,
   });
 
-  static const voucherCode = 'FIXHEMAT';
-
   final ServiceEntry service;
   int packageIndex;
   Technician? chosenTech;
@@ -29,8 +28,13 @@ class BookingDraft {
   final Set<String> quickProblems = <String>{};
   List<XFile> photos = <XFile>[];
   int units = 1;
-  String payment = PaymentMethod.qris.label;
-  bool voucherApplied = false;
+  /// Metode bayar bawaan dari menu Akun, atau QRIS bila belum dipilih.
+  String payment = AuthSession.user?.defaultPayment ?? PaymentMethod.qris.label;
+
+  /// Voucher yang sudah diperiksa server (kode dan potongannya); null bila belum dipakai.
+  String? voucherCode;
+  int voucherDiscount = 0;
+  bool get voucherApplied => voucherCode != null;
 
   ServicePackage get package {
     final list = packagesFor(service);
@@ -41,7 +45,7 @@ class BookingDraft {
   int get subtotal => unitPrice * units;
   int get travelFee => 10000;
   int get appFee => 5000;
-  int get discount => voucherApplied ? 15000 : 0;
+  int get discount => voucherApplied ? voucherDiscount : 0;
   int get total => (subtotal + travelFee + appFee - discount).clamp(0, 1 << 30);
 
   String get scheduleLabel =>

@@ -21,6 +21,7 @@ class AuthUser {
     required this.whatsapp,
     required this.status,
     this.photoUrl,
+    this.defaultPayment,
   });
 
   factory AuthUser.fromJson(Map<String, dynamic> j) => AuthUser(
@@ -31,6 +32,7 @@ class AuthUser {
         whatsapp: j['whatsapp'] as String,
         status: j['status'] as String,
         photoUrl: j['photo_url'] as String?,
+        defaultPayment: j['default_payment'] as String?,
       );
 
   final int id;
@@ -40,6 +42,9 @@ class AuthUser {
   final String whatsapp;
   final String status;
   final String? photoUrl;
+
+  /// Metode bayar bawaan yang dipilih di menu Akun (null = belum dipilih).
+  final String? defaultPayment;
 
   bool get isTechnician => role == 'technician';
 }
@@ -256,6 +261,12 @@ class AuthService {
     return _applyMe(data);
   }
 
+  /// Simpan metode bayar bawaan pelanggan.
+  static Future<AuthUser> setDefaultPayment(String method) async {
+    final data = await _send('PUT', '/me/payment', auth: true, body: {'method': method});
+    return _applyMe(data);
+  }
+
   /// Unggah foto profil (JPG/PNG/WebP, maksimal 2 MB).
   static Future<AuthUser> uploadPhoto(Uint8List bytes, String filename) async {
     final data = await _send('POST', '/me/photo', auth: true, photo: bytes, photoName: filename);
@@ -335,7 +346,7 @@ class AuthService {
       throw const AuthException('Tidak dapat terhubung ke server. Pastikan backend sudah menyala.');
     }
     }
-    final res = response;
+    final res = response!;
 
     final Map<String, dynamic> data;
     try {

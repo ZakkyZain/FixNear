@@ -3,8 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/app_widgets.dart';
 import '../../../../shared/widgets/order_widgets.dart';
-import '../../../catalog/domain/models/catalog_models.dart';
-import '../../../home/presentation/pages/nearby_technicians_page.dart';
+import '../../../../shared/widgets/user_avatar.dart';
 import '../../domain/models/booking_draft.dart';
 import 'booking_summary_page.dart';
 
@@ -30,15 +29,6 @@ class _BookingProblemPageState extends State<BookingProblemPage> {
     super.dispose();
   }
 
-  Future<void> _pickTechnician() async {
-    final tech = await Navigator.of(context).push<Technician>(
-      MaterialPageRoute(
-        builder: (_) => NearbyTechniciansPage(pickMode: true, serviceSlug: d.service.slug),
-      ),
-    );
-    if (tech != null && mounted) setState(() => d.chosenTech = tech);
-  }
-
   void _next() {
     d.problem = _problem.text;
     if (d.problemSummary.isEmpty) {
@@ -52,7 +42,7 @@ class _BookingProblemPageState extends State<BookingProblemPage> {
 
   @override
   Widget build(BuildContext context) {
-    final chosen = d.chosenTech;
+    final tech = d.chosenTech;
     return Scaffold(
       bottomNavigationBar: FixedBottomBar(
         child: Row(
@@ -71,6 +61,30 @@ class _BookingProblemPageState extends State<BookingProblemPage> {
             const SizedBox(height: 16),
             const StepBar(step: 2, total: 3, name: 'Detail masalah'),
             const SizedBox(height: 20),
+            if (tech != null) ...[
+              AppCard(
+                padding: const EdgeInsets.all(12),
+                child: Row(
+                  children: [
+                    UserAvatar(size: 44, url: tech.photoUrl),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(tech.name, style: AppText.body(14, weight: FontWeight.w700)),
+                          Text(
+                            '${tech.skill} · pesanan dikirim ke teknisi ini',
+                            style: AppText.body(12, color: AppColors.mute),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 20),
+            ],
             AppField(
               label: 'Ceritakan kerusakannya',
               hint: 'Contoh: AC menyala tapi tidak dingin dan menetes air',
@@ -149,22 +163,6 @@ class _BookingProblemPageState extends State<BookingProblemPage> {
                   ),
                 ],
               ),
-            ),
-            const SizedBox(height: 24),
-            Text('Pilih teknisi', style: AppText.display(18, weight: FontWeight.w700, spacing: -0.2)),
-            const SizedBox(height: 12),
-            ChoiceTile(
-              label: 'Otomatis (disarankan)',
-              note: 'Teknisi terdekat yang tersedia',
-              selected: chosen == null,
-              onTap: () => setState(() => d.chosenTech = null),
-            ),
-            const SizedBox(height: 8),
-            ChoiceTile(
-              label: chosen == null ? 'Pilih sendiri' : 'Pilihan anda: ${chosen.name}',
-              note: chosen == null ? 'Lihat daftar dan profil teknisi' : '${chosen.skill} · ketuk untuk mengganti',
-              selected: chosen != null,
-              onTap: _pickTechnician,
             ),
           ],
         ),

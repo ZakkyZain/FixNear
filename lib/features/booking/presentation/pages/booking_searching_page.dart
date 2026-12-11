@@ -1,15 +1,14 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter_map/flutter_map.dart';
 
 import '../../../../core/api/api_client.dart';
-import '../../../../core/config/app_config.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/ui/messenger.dart';
 import '../../../../core/utils/format.dart';
 import '../../../../shared/widgets/app_widgets.dart';
 import '../../../../shared/widgets/order_widgets.dart';
+import '../../../../shared/widgets/user_avatar.dart';
 import '../../../orders/data/order_api.dart';
 import '../../../orders/domain/models/order.dart';
 import '../../domain/models/booking_draft.dart';
@@ -50,8 +49,8 @@ class _BookingSearchingPageState extends State<BookingSearchingPage>
     super.dispose();
   }
 
-  /// Kirim pesanan ke server. Pesanan "secepatnya" ditunggu sampai teknisi menerima;
-  /// pesanan terjadwal langsung ke halaman hasil dan menunggu konfirmasi di daftar pesanan.
+  /// Kirim pesanan ke teknisi pilihan pelanggan. Pesanan "secepatnya" ditunggu sampai teknisi menerima
+  /// atau menolak; pesanan terjadwal langsung ke halaman hasil dan menunggu konfirmasi di daftar pesanan.
   Future<void> _start() async {
     final String code;
     try {
@@ -83,7 +82,17 @@ class _BookingSearchingPageState extends State<BookingSearchingPage>
     _checking = false;
     if (!mounted || _done) return;
     _elapsed += 3;
-    // Berhenti menunggu setelah 90 detik; pesanan tetap mencari teknisi di daftar pesanan.
+    if (status == OrderStatus.cancelled) {
+      // Teknisi menolak: tidak ada pencarian otomatis, pelanggan memilih teknisi lain.
+      _done = true;
+      _poll?.cancel();
+      await OrderStore.refresh();
+      if (!mounted) return;
+      showToast('Teknisi belum bisa menerima pesananmu. Silakan pilih teknisi lain.');
+      Navigator.of(context).popUntil((r) => r.isFirst);
+      return;
+    }
+    // Berhenti menunggu setelah 90 detik; pesanan tetap menunggu teknisi di daftar pesanan.
     if ((status != null && status != OrderStatus.searching) || _elapsed >= 90) {
       await OrderStore.refresh();
       if (mounted && !_done) _goSuccess();
@@ -100,7 +109,7 @@ class _BookingSearchingPageState extends State<BookingSearchingPage>
 
   Future<void> _cancelOnServer(String code) async {
     try {
-      await OrderApi.cancel(code, reason: 'Pencarian dibatalkan pelanggan');
+      await OrderApi.cancel(code, reason: 'Dibatalkan pelanggan sebelum diterima');
     } on ApiException catch (e) {
       showToast(e.message);
     }
@@ -117,6 +126,7 @@ class _BookingSearchingPageState extends State<BookingSearchingPage>
 
   @override
   Widget build(BuildContext context) {
+    final tech = d.chosenTech;
     return PopScope(
       canPop: false,
       child: Scaffold(
@@ -124,40 +134,19 @@ class _BookingSearchingPageState extends State<BookingSearchingPage>
           child: ListView(
             padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
             children: [
-              Text(
-                d.asap ? 'Mencari teknisi' : 'Menunggu konfirmasi',
-                style: AppText.display(28, height: 1.1, spacing: -0.6),
-              ),
+              Text('Menunggu konfirmasi', style: AppText.display(28, height: 1.1, spacing: -0.6)),
               const SizedBox(height: 20),
               Container(
-                height: 300,
+                height: 220,
                 clipBehavior: Clip.antiAlias,
                 decoration: BoxDecoration(
+                  color: Colors.white,
                   borderRadius: BorderRadius.circular(10),
                   border: Border.all(color: AppColors.line),
                 ),
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
-                    IgnorePointer(
-                      child: FlutterMap(
-                        options: MapOptions(
-                          initialCenter: d.address.position,
-                          initialZoom: 15,
-                          interactionOptions: const InteractionOptions(flags: InteractiveFlag.none),
-                        ),
-                        children: [
-                          TileLayer(
-                            urlTemplate: AppConfig.tileUrl,
-                            userAgentPackageName: AppConfig.packageName,
-                          ),
-                          const SimpleAttributionWidget(
-                            source: Text('OpenStreetMap contributors'),
-                            alignment: Alignment.bottomLeft,
-                          ),
-                        ],
-                      ),
-                    ),
                     IgnorePointer(
                       child: AnimatedBuilder(
                         animation: _radar,
@@ -167,20 +156,20 @@ class _BookingSearchingPageState extends State<BookingSearchingPage>
                         ),
                       ),
                     ),
-                    const Center(child: Icon(Icons.home_rounded, size: 28, color: AppColors.tealDark)),
+                    Center(child: UserAvatar(size: 76, url: tech?.photoUrl)),
                   ],
                 ),
               ),
               const SizedBox(height: 20),
               Text(
-                d.asap ? 'Mencari teknisi terdekat…' : 'Menunggu konfirmasi teknisi…',
+                tech == null ? 'Menunggu teknisi menerima…' : 'Menunggu ${tech.name} menerima…',
                 textAlign: TextAlign.center,
                 style: AppText.display(18, weight: FontWeight.w700, spacing: -0.2),
               ),
               const SizedBox(height: 6),
               Text(
                 d.asap
-                    ? 'Biasanya butuh beberapa menit. Jangan tutup halaman ini.'
+                    ? 'Biasanya dijawab dalam beberapa menit. Jangan tutup halaman ini.'
                     : 'Kami akan memberi tahu anda setelah teknisi menerima jadwal.',
                 textAlign: TextAlign.center,
                 style: AppText.body(12, color: AppColors.mute, height: 1.45),
@@ -199,7 +188,7 @@ class _BookingSearchingPageState extends State<BookingSearchingPage>
                 ),
               ),
               const SizedBox(height: 20),
-              OutlineAppButton(label: 'Batalkan pencarian', onPressed: _cancel),
+              OutlineAppButton(label: 'Batalkan pesanan', onPressed: _cancel),
             ],
           ),
         ),

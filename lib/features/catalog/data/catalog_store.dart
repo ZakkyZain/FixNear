@@ -82,6 +82,13 @@ class CatalogStore {
     }
   }
 
+  /// Layanan milik teknisi di [category] (null = semua kategori), untuk halaman daftar layanan.
+  /// Melempar [ApiException] bila server tidak terjangkau.
+  static Future<List<ServiceEntry>> serviceOffers(String? category) async {
+    final data = await ApiClient.get('/services/offers', query: {if (category != null) 'category': category});
+    return [for (final s in data['services'] as List) ServiceEntry.fromJson(s as Map<String, dynamic>)];
+  }
+
   static Future<void> loadPopular({bool quiet = false}) async {
     try {
       final data = await ApiClient.get('/services/popular');
@@ -92,6 +99,9 @@ class CatalogStore {
       if (!quiet) showToast(e.message);
     }
   }
+
+  /// Teknisi dari JSON server (bentuk sama dengan daftar terdekat), jarak dihitung dari lokasi pelanggan.
+  static Technician technicianFromJson(Map<String, dynamic> j) => _nearbyFromJson(j, userLocation.value.position).tech;
 
   /// Teknisi yang sudah ada di daftar terdekat (tanpa jaringan), atau null bila belum termuat.
   static Technician? cachedTechnician(String id) {

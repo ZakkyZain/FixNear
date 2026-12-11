@@ -20,7 +20,7 @@ class OrderApi {
       if (!d.asap) 'scheduled_at': d.scheduledAt,
       'notes': d.problemSummary,
       'payment': d.payment,
-      if (d.voucherApplied) 'voucher': BookingDraft.voucherCode,
+      if (d.voucherCode != null) 'voucher': d.voucherCode,
     });
     final code = data['code'] as String;
 

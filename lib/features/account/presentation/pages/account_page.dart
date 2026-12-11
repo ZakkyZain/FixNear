@@ -4,7 +4,11 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/user_avatar.dart';
 import '../../../auth/data/auth_service.dart';
 import '../../../auth/presentation/pages/register_technician_page.dart';
+import '../../../address/presentation/pages/saved_addresses_page.dart';
+import '../../../favorite/presentation/pages/favorites_page.dart';
+import '../../../voucher/presentation/pages/vouchers_page.dart';
 import 'edit_profile_page.dart';
+import 'payment_methods_page.dart';
 import '../../../../shared/widgets/app_widgets.dart';
 
 class AccountPage extends StatelessWidget {
@@ -63,11 +67,11 @@ class AccountPage extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 24),
-          const _Group(title: 'Akun saya', rows: [
-            _MenuData('Alamat tersimpan', Icons.location_on_outlined),
-            _MenuData('Metode pembayaran', Icons.account_balance_wallet_outlined),
-            _MenuData('Voucher & promo', Icons.local_offer_outlined),
-            _MenuData('Teknisi favorit', Icons.favorite_border_rounded),
+          _Group(title: 'Akun saya', rows: [
+            _MenuData('Alamat tersimpan', Icons.location_on_outlined, page: () => const SavedAddressesPage()),
+            _MenuData('Metode pembayaran', Icons.account_balance_wallet_outlined, page: () => const PaymentMethodsPage()),
+            _MenuData('Voucher & promo', Icons.local_offer_outlined, page: () => const VouchersPage()),
+            _MenuData('Teknisi favorit', Icons.favorite_border_rounded, page: () => const FavoritesPage()),
           ]),
           const SizedBox(height: 20),
           const _Group(title: 'Bantuan', rows: [
@@ -93,9 +97,12 @@ class AccountPage extends StatelessWidget {
 }
 
 class _MenuData {
-  const _MenuData(this.label, this.icon);
+  const _MenuData(this.label, this.icon, {this.page});
   final String label;
   final IconData icon;
+
+  /// Halaman yang dibuka saat menu diketuk. Null = belum tersedia.
+  final Widget Function()? page;
 }
 
 class _Group extends StatelessWidget {
@@ -113,7 +120,9 @@ class _Group extends StatelessWidget {
         const SizedBox(height: 4),
         for (var i = 0; i < rows.length; i++)
           InkWell(
-            onTap: () {},
+            onTap: rows[i].page == null
+                ? null
+                : () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => rows[i].page!())),
             child: Container(
               constraints: const BoxConstraints(minHeight: 52),
               decoration: const BoxDecoration(

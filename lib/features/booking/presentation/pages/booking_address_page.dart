@@ -1,11 +1,15 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/api/api_client.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/ui/messenger.dart';
 import '../../../../core/utils/format.dart';
 import '../../../../core/utils/schedule.dart';
 import '../../../../shared/widgets/app_widgets.dart';
 import '../../../../shared/widgets/map_preview.dart';
 import '../../../../shared/widgets/order_widgets.dart';
+import '../../../address/data/address_store.dart';
+import '../../../address/domain/models/saved_address.dart';
 import '../../../tracking/domain/models/place.dart';
 import '../../../tracking/presentation/pages/location_picker_page.dart';
 import '../../domain/models/booking_draft.dart';
@@ -40,6 +44,49 @@ class _BookingAddressPageState extends State<BookingAddressPage> {
     if (place != null && mounted) setState(() => d.address = place);
   }
 
+  /// Isi alamat dan patokan dari alamat tersimpan di menu Akun.
+  Future<void> _pickSaved() async {
+    if (AddressStore.addresses.value == null) {
+      try {
+        await AddressStore.refresh();
+      } on ApiException catch (e) {
+        showToast(e.message);
+        return;
+      }
+    }
+    final list = AddressStore.addresses.value ?? const <SavedAddress>[];
+    if (!mounted) return;
+    if (list.isEmpty) {
+      showToast('Belum ada alamat tersimpan. Tambahkan dari menu Akun.');
+      return;
+    }
+    final picked = await showModalBottomSheet<SavedAddress>(
+      context: context,
+      backgroundColor: Colors.white,
+      builder: (ctx) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          children: [
+            for (final a in list)
+              ListTile(
+                leading: const Icon(Icons.location_on_outlined, color: AppColors.teal),
+                title: Text(a.isDefault ? '${a.label} · Utama' : a.label, style: AppText.body(14, weight: FontWeight.w700)),
+                subtitle: Text(a.address, maxLines: 2, overflow: TextOverflow.ellipsis),
+                onTap: () => Navigator.pop(ctx, a),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (picked != null && mounted) {
+      setState(() {
+        d.address = picked.toPlace();
+        _landmark.text = picked.landmark;
+      });
+    }
+  }
+
   void _next() {
     if (!d.asap && d.slotIndex == null) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -68,7 +115,19 @@ class _BookingAddressPageState extends State<BookingAddressPage> {
               subtitle: '${d.package.label} · ${rupiah(d.unitPrice)}',
             ),
             const SizedBox(height: 24),
-            Text('Alamat layanan', style: AppText.display(18, weight: FontWeight.w700, spacing: -0.2)),
+            Row(
+              children: [
+                Expanded(child: Text('Alamat layanan', style: AppText.display(18, weight: FontWeight.w700, spacing: -0.2))),
+                TextButton(
+                  onPressed: _pickSaved,
+                  style: TextButton.styleFrom(
+                    foregroundColor: AppColors.tealDark,
+                    textStyle: AppText.body(13, weight: FontWeight.w700),
+                  ),
+                  child: const Text('Alamat tersimpan'),
+                ),
+              ],
+            ),
             const SizedBox(height: 12),
             AppCard(
               padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),

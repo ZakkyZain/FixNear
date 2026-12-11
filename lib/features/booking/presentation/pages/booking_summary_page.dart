@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/api/api_client.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/format.dart';
 import '../../../../shared/widgets/app_widgets.dart';
 import '../../../../shared/widgets/order_widgets.dart';
+import '../../../voucher/data/voucher_store.dart';
+import '../../../voucher/domain/models/voucher.dart';
 import '../../domain/models/booking_draft.dart';
 import '../../domain/models/payment_methods.dart';
 import 'booking_flow.dart';
@@ -29,10 +32,12 @@ class _BookingSummaryPageState extends State<BookingSummaryPage> {
   void initState() {
     super.initState();
     if (d.voucherApplied) {
-      _voucher.text = BookingDraft.voucherCode;
+      _voucher.text = d.voucherCode!;
       _voucherOk = true;
-      _voucherMessage = 'Voucher dipakai';
+      _voucherMessage = 'Voucher dipakai: -${rupiah(d.discount)}';
     }
+    // Daftar voucher untuk pilihan cepat; gagal dimuat tidak mengganggu, kode tetap bisa diketik.
+    VoucherStore.refresh().catchError((_) {});
   }
 
   @override
@@ -41,13 +46,29 @@ class _BookingSummaryPageState extends State<BookingSummaryPage> {
     super.dispose();
   }
 
-  void _applyVoucher() {
-    final ok = _voucher.text.trim().toUpperCase() == BookingDraft.voucherCode;
-    setState(() {
-      d.voucherApplied = ok;
-      _voucherOk = ok;
-      _voucherMessage = ok ? 'Voucher dipakai: -${rupiah(d.discount)}' : 'Kode voucher tidak berlaku';
-    });
+  /// Periksa kode ke server (aturan minimal belanja, masa berlaku, dan sekali pakai ada di sana).
+  Future<void> _applyVoucher([String? code]) async {
+    final c = (code ?? _voucher.text).trim().toUpperCase();
+    if (c.isEmpty) return;
+    _voucher.text = c;
+    try {
+      final r = await VoucherStore.check(c, d.subtotal);
+      if (!mounted) return;
+      setState(() {
+        d.voucherCode = r.code;
+        d.voucherDiscount = r.discount;
+        _voucherOk = true;
+        _voucherMessage = 'Voucher dipakai: -${rupiah(r.discount)}';
+      });
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        d.voucherCode = null;
+        d.voucherDiscount = 0;
+        _voucherOk = false;
+        _voucherMessage = e.message;
+      });
+    }
   }
 
   void _order() {
@@ -136,7 +157,7 @@ class _BookingSummaryPageState extends State<BookingSummaryPage> {
                   ),
                 ),
                 const SizedBox(width: 8),
-                PrimaryButton(label: 'Pakai', expand: false, onPressed: _applyVoucher),
+                PrimaryButton(label: 'Pakai', expand: false, onPressed: () => _applyVoucher()),
               ],
             ),
             if (_voucherMessage != null)
@@ -151,6 +172,27 @@ class _BookingSummaryPageState extends State<BookingSummaryPage> {
                   ),
                 ),
               ),
+            ValueListenableBuilder<List<Voucher>?>(
+              valueListenable: VoucherStore.vouchers,
+              builder: (context, list, _) {
+                final usable = [for (final v in list ?? const <Voucher>[]) if (v.usableFor(d.subtotal)) v];
+                if (usable.isEmpty) return const SizedBox.shrink();
+                return Padding(
+                  padding: const EdgeInsets.only(top: 10),
+                  child: Wrap(
+                    spacing: 8,
+                    runSpacing: 4,
+                    children: [
+                      for (final v in usable)
+                        ActionChip(
+                          label: Text('${v.code} · -${rupiah(v.discount)}'),
+                          onPressed: () => _applyVoucher(v.code),
+                        ),
+                    ],
+                  ),
+                );
+              },
+            ),
             const SizedBox(height: 24),
             Text('Metode pembayaran', style: AppText.display(18, weight: FontWeight.w700, spacing: -0.2)),
             const SizedBox(height: 12),
