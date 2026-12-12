@@ -9,6 +9,7 @@ import '../../../auth/data/auth_service.dart';
 import '../../domain/models/job.dart';
 import 'tech_reviews_page.dart';
 import 'tech_services_page.dart';
+import 'tech_work_hours_page.dart';
 
 class TechAccountPage extends StatelessWidget {
   const TechAccountPage({super.key, required this.onLogout});
@@ -110,6 +111,30 @@ class TechAccountPage extends StatelessWidget {
                               const SizedBox(height: 6),
                               Text(
                                 tech == null ? '-' : '${tech.area} · Tarif mulai ${rupiah(tech.rateFrom)}',
+                                style: AppText.body(13, color: AppColors.mute),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const Icon(Icons.chevron_right_rounded, color: AppColors.mute),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  AppCard(
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const TechWorkHoursPage()),
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text('Jam kerja & hari libur', style: AppText.body(14, weight: FontWeight.w700)),
+                              const SizedBox(height: 6),
+                              Text(
+                                'Atur jam buka tiap hari dan tanggal libur',
                                 style: AppText.body(13, color: AppColors.mute),
                               ),
                             ],

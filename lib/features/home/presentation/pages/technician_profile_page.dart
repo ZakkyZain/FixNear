@@ -3,8 +3,10 @@ import 'package:flutter/material.dart';
 import '../../../../core/api/api_client.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/format.dart';
+import '../../../../core/utils/schedule.dart';
 import '../../../../shared/widgets/app_widgets.dart';
 import '../../../../shared/widgets/order_widgets.dart';
+import '../../../booking/data/schedule_api.dart';
 import '../../../booking/presentation/pages/booking_flow.dart';
 import '../../../chat/presentation/pages/chat_room_page.dart';
 import '../../../catalog/domain/models/catalog_models.dart';
@@ -27,8 +29,8 @@ class TechnicianProfilePage extends StatefulWidget {
 }
 
 class _TechnicianProfilePageState extends State<TechnicianProfilePage> {
-  static const _days = ['Hari ini', 'Besok', 'Lusa'];
-  int _day = 1;
+  int _day = 0;
+  TechSchedule? _schedule; // jam terisi teknisi; null selama belum termuat
   List<ReviewEntry> _reviews = const [];
   List<ServiceEntry> _own = const [];
   late String? _picked = widget.initialServiceSlug; // slug layanan yang dipilih pelanggan
@@ -37,6 +39,9 @@ class _TechnicianProfilePageState extends State<TechnicianProfilePage> {
   void initState() {
     super.initState();
     FavoriteStore.ensureLoaded();
+    ScheduleApi.of(widget.tech.id).then((s) {
+      if (mounted) setState(() => _schedule = s);
+    }).catchError((_) {});
     CatalogStore.technicianServices(widget.tech.id).then((r) {
       if (mounted) setState(() => _own = r);
     });
@@ -203,28 +208,24 @@ class _TechnicianProfilePageState extends State<TechnicianProfilePage> {
             const SizedBox(height: 20),
             Text('Jadwal tersedia', style: AppText.display(18, weight: FontWeight.w700, spacing: -0.2)),
             const SizedBox(height: 12),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (var i = 0; i < _days.length; i++)
-                  ChoiceChip(
-                    label: Text(_days[i]),
-                    selected: _day == i,
-                    onSelected: (_) => setState(() => _day = i),
-                    showCheckmark: false,
-                    selectedColor: AppColors.teal,
-                    backgroundColor: Colors.white,
-                    side: BorderSide(color: _day == i ? AppColors.teal : AppColors.lineStrong),
-                    shape: const StadiumBorder(),
-                    labelStyle: AppText.body(
-                      13,
-                      weight: FontWeight.w600,
-                      color: _day == i ? Colors.white : AppColors.ink,
-                    ),
-                  ),
-              ],
+            ScheduleDateField(
+              dayIndex: _day,
+              onChanged: (i) => setState(() => _day = i),
+              enabled: (i) => _schedule == null || _schedule?.hoursOn(dayDate(i)) != null,
             ),
+            if (_schedule case final schedule?) ...[
+              const SizedBox(height: 12),
+              Builder(
+                builder: (_) {
+                  final hours = schedule.hoursOn(dayDate(_day));
+                  final busy = schedule.busyOn(dayDate(_day));
+                  final text = hours == null
+                      ? 'Teknisi libur pada tanggal ini.'
+                      : 'Jam kerja ${timeText(hours.open)}–${timeText(hours.close)}. ${busy.isEmpty ? 'Belum ada pesanan, jam masih kosong.' : 'Jam terisi: ${busy.join(', ')}.'}';
+                  return Text(text, style: AppText.body(12.5, color: AppColors.mute, height: 1.4));
+                },
+              ),
+            ],
             const SizedBox(height: 24),
             SectionHeader(title: 'Ulasan', action: 'Lihat semua', onAction: () {}),
             const SizedBox(height: 8),
