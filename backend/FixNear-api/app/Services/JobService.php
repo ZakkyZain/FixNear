@@ -19,7 +19,12 @@ class JobService
         'done' => 'working',
     ];
 
-    public function __construct(private TechnicianFinder $finder, private NotificationService $notifications, private WalletService $wallet) {}
+    public function __construct(
+        private TechnicianFinder $finder,
+        private NotificationService $notifications,
+        private WalletService $wallet,
+        private ScheduleService $schedule,
+    ) {}
 
     /**
      * Order "searching" yang boleh dilihat teknisi: ditugaskan kepadanya, atau belum ada teknisi,
@@ -70,6 +75,14 @@ class JobService
     public function accept(User $tech, Order $order): void
     {
         $eta = $order->asap ? Geo::etaMinutes($this->distanceKm($tech, $order)) : null;
+
+        // Boleh menerima banyak pesanan, asalkan jamnya tidak bertabrakan dengan yang sudah diterima.
+        $order->loadMissing('service');
+        $start = $order->asap ? now() : $order->scheduled_at;
+        $end = $start->copy()->addMinutes((int) $eta + $this->schedule->duration($order->service, (int) $order->units));
+        if ($busy = $this->schedule->conflict($tech->id, $start, $end, $order->id)) {
+            abort(409, 'Jadwal bertabrakan dengan pesanan '.$this->schedule->describe($busy).'. Tolak pesanan ini atau selesaikan pekerjaan yang berjalan dulu.');
+        }
 
         $affected = Order::whereKey($order->id)
             ->where('status', OrderStatus::Searching->value)

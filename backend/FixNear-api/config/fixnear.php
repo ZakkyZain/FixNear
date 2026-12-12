@@ -14,6 +14,12 @@ return [
         'Bayar tunai ke teknisi',
     ],
 
+    // Jam kerja bawaan teknisi yang belum mengaturnya sendiri. Hari: 1 = Senin ... 7 = Minggu.
+    'work_hours' => ['open' => '08:00', 'close' => '20:00', 'days' => [1, 2, 3, 4, 5, 6]],
+
+    // Jeda minimal antar pesanan satu teknisi (menit), untuk perjalanan ke lokasi berikutnya.
+    'schedule_gap_minutes' => 30,
+
     // Penarikan saldo teknisi (simulasi: dana dianggap langsung terkirim).
     'min_withdraw' => 10000,
     'banks' => ['BCA', 'BRI', 'BNI', 'Mandiri', 'DANA', 'GoPay', 'ShopeePay'],

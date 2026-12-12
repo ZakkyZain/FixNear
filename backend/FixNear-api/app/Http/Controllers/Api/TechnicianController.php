@@ -5,8 +5,11 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\ReviewResource;
 use App\Http\Resources\TechnicianResource;
+use App\Models\Order;
 use App\Models\Review;
 use App\Models\Service;
+use App\Services\ScheduleService;
+use App\Services\WorkHoursService;
 use App\Services\TechnicianFinder;
 use App\Support\Geo;
 use Illuminate\Http\JsonResponse;
@@ -49,6 +52,29 @@ class TechnicianController extends Controller
             });
 
         return response()->json(['technicians' => TechnicianResource::collection($list)]);
+    }
+
+    /**
+     * GET /technicians/{id}/schedule -> jam kerja mingguan, hari libur, dan jam yang sudah terisi (8 hari ke depan).
+     * Hanya jam, tanpa data pelanggan. Dipakai aplikasi untuk menonaktifkan jam yang bentrok.
+     */
+    public function schedule(Request $request, int $id, ScheduleService $schedule, WorkHoursService $hours): JsonResponse
+    {
+        $this->finder->find($id) ?? abort(404, 'Teknisi tidak ditemukan');
+        // ?ignore=<kode pesanan>: abaikan pesanan itu (dipakai saat pelanggan mengubah jadwal pesanannya sendiri).
+        $ignore = $request->query('ignore') ? Order::where('code', (string) $request->query('ignore'))->value('id') : null;
+
+        return response()->json([
+            'gap_minutes' => $schedule->gap(),
+            'work_hours' => collect($hours->week($id))->map(fn (array $w, int $day) => [
+                'weekday' => $day, 'open' => $w['open'], 'opens_at' => $w['opens_at'], 'closes_at' => $w['closes_at'],
+            ])->values()->all(),
+            'days_off' => $hours->daysOff($id)->map(fn ($d) => $d->date->format('Y-m-d'))->values()->all(),
+            'busy' => $schedule->busy($id, $ignore)->map(fn (array $w) => [
+                'start' => $w[0]->format('Y-m-d H:i'),
+                'end' => $w[1]->format('Y-m-d H:i'),
+            ])->all(),
+        ]);
     }
 
     /** GET /technicians/{id}?lat=&lng= */
