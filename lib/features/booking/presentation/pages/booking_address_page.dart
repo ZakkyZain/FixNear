@@ -5,6 +5,7 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/ui/messenger.dart';
 import '../../../../core/utils/format.dart';
 import '../../../../core/utils/schedule.dart';
+import '../../data/schedule_api.dart';
 import '../../../../shared/widgets/app_widgets.dart';
 import '../../../../shared/widgets/map_preview.dart';
 import '../../../../shared/widgets/order_widgets.dart';
@@ -28,6 +29,54 @@ class _BookingAddressPageState extends State<BookingAddressPage> {
   late final _landmark = TextEditingController(text: widget.draft.landmark);
 
   BookingDraft get d => widget.draft;
+
+  /// Jam terisi teknisi pilihan; null selama belum termuat (server tetap memeriksa saat pesanan dikirim).
+  TechSchedule? _schedule;
+
+  @override
+  void initState() {
+    super.initState();
+    final t = d.chosenTech;
+    if (t != null) {
+      ScheduleApi.of(t.id).then((s) {
+        if (!mounted) return;
+        setState(() {
+          _schedule = s;
+          _jumpToOpenDay();
+        });
+      }).catchError((_) {});
+    }
+  }
+
+  int get _minutes => (d.service.minutes < 15 ? 15 : d.service.minutes) * d.units;
+
+  bool _busyAt(DateTime start) => _schedule?.conflicts(start, _minutes) ?? false;
+
+  /// Alasan jam [start] tidak bisa dipakai teknisi (libur, di luar jam kerja, atau bentrok), atau null bila aman.
+  String? _problemAt(DateTime start) {
+    final s = _schedule;
+    if (s == null) return null;
+    return s.hoursProblem(start, _minutes) ??
+        (s.conflicts(start, _minutes) ? 'Jam ${timeText(TimeOfDay.fromDateTime(start))} bentrok dengan pesanan teknisi. Pilih jam lain.' : null);
+  }
+
+  /// Bila hari yang terpilih libur atau penuh, pindah ke tanggal terdekat yang masih ada jam kosong.
+  void _jumpToOpenDay() {
+    final s = _schedule;
+    if (s == null || d.time != null) return;
+    bool open(int i) {
+      final h = s.hoursOn(dayDate(i));
+      return h != null && suggestTimes(i, _busyAt, hours: h, minutes: _minutes, count: 1).isNotEmpty;
+    }
+
+    if (open(d.dayIndex)) return;
+    for (var i = 0; i <= scheduleMaxDays; i++) {
+      if (open(i)) {
+        d.dayIndex = i;
+        return;
+      }
+    }
+  }
 
   @override
   void dispose() {
@@ -88,10 +137,26 @@ class _BookingAddressPageState extends State<BookingAddressPage> {
   }
 
   void _next() {
-    if (!d.asap && d.slotIndex == null) {
+    final time = d.time;
+    if (!d.asap && time == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Pilih jam kedatangan teknisi')),
       );
+      return;
+    }
+    // Peringatan lebih awal; server tetap memeriksa lagi saat pesanan dikirim.
+    final String? warning;
+    if (d.asap) {
+      warning = _problemAt(DateTime.now()) == null
+          ? null
+          : 'Teknisi belum bisa menerima pesanan sekarang (libur, di luar jam kerja, atau sedang ada pesanan). Pilih "Jadwalkan".';
+    } else if (!timeAllowed(d.dayIndex, time!)) {
+      warning = 'Jam yang dipilih sudah lewat atau kurang dari 30 menit lagi. Pilih jam lain.';
+    } else {
+      warning = _problemAt(timeOn(d.dayIndex, time));
+    }
+    if (warning != null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(warning)));
       return;
     }
     d.landmark = _landmark.text.trim();
@@ -194,13 +259,18 @@ class _BookingAddressPageState extends State<BookingAddressPage> {
               const SizedBox(height: 16),
               SchedulePicker(
                 dayIndex: d.dayIndex,
-                slotIndex: d.slotIndex,
+                time: d.time,
+                isBusy: _busyAt,
+                problemOf: _problemAt,
+                hoursOf: _schedule == null ? null : (i) => _schedule?.hoursOn(dayDate(i)),
+                minutes: _minutes,
+                busyLabels: _schedule?.busyOn(dayDate(d.dayIndex)) ?? const [],
                 onDay: (i) => setState(() {
                   d.dayIndex = i;
-                  final s = d.slotIndex;
-                  if (s != null && slotDisabled(i, s)) d.slotIndex = null;
+                  final t = d.time;
+                  if (t != null && (!timeAllowed(i, t) || _busyAt(timeOn(i, t)))) d.time = null;
                 }),
-                onSlot: (i) => setState(() => d.slotIndex = i),
+                onTime: (t) => setState(() => d.time = t),
               ),
             ],
           ],

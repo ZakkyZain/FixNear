@@ -1,9 +1,9 @@
+import 'package:flutter/material.dart' show TimeOfDay;
 import 'package:image_picker/image_picker.dart';
 
 import '../../../../core/state/user_location.dart';
 import '../../../../core/utils/schedule.dart';
 import '../../../auth/data/auth_service.dart';
-import '../../../orders/data/order_api.dart' show scheduleParam;
 import '../../../catalog/domain/models/catalog_models.dart';
 import '../../../catalog/data/catalog_queries.dart';
 import '../../../tracking/domain/models/place.dart';
@@ -23,7 +23,8 @@ class BookingDraft {
   String landmark = '';
   bool asap = true;
   int dayIndex = 0;
-  int? slotIndex;
+  /// Jam kedatangan pilihan pelanggan (null = belum dipilih).
+  TimeOfDay? time;
   String problem = '';
   final Set<String> quickProblems = <String>{};
   List<XFile> photos = <XFile>[];
@@ -49,7 +50,7 @@ class BookingDraft {
   int get total => (subtotal + travelFee + appFee - discount).clamp(0, 1 << 30);
 
   String get scheduleLabel =>
-      asap ? 'Hari ini, secepatnya' : scheduleText(dayIndex, slotIndex ?? 2);
+      asap ? 'Hari ini, secepatnya' : scheduleText(dayIndex, time ?? const TimeOfDay(hour: 9, minute: 0));
 
   String get problemSummary {
     final parts = <String>[
@@ -62,10 +63,6 @@ class BookingDraft {
   /// Waktu jadwal yang dipilih, dalam format yang diminta server (null kalau "secepatnya").
   String? get scheduledAt {
     if (asap) return null;
-    final slot = scheduleSlots[(slotIndex ?? 2).clamp(0, scheduleSlots.length - 1)];
-    final parts = slot.split('.');
-    final now = DateTime.now();
-    final day = DateTime(now.year, now.month, now.day).add(Duration(days: dayIndex));
-    return scheduleParam(DateTime(day.year, day.month, day.day, int.parse(parts[0]), int.parse(parts[1])));
+    return scheduleParam(timeOn(dayIndex, time ?? const TimeOfDay(hour: 9, minute: 0)));
   }
 }

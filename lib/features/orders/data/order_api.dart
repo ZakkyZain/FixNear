@@ -1,3 +1,4 @@
+import '../../../core/utils/schedule.dart';
 import '../../../core/api/api_client.dart';
 import '../../booking/domain/models/booking_draft.dart';
 import '../domain/models/order.dart';
@@ -59,10 +60,4 @@ class OrderApi {
     await ApiClient.post('/orders/$code/reschedule', body: {'scheduled_at': scheduleParam(when)});
     await OrderStore.refresh();
   }
-}
-
-/// Format yang diminta server: "2026-12-01 15:00".
-String scheduleParam(DateTime t) {
-  String two(int n) => n.toString().padLeft(2, '0');
-  return '${t.year}-${two(t.month)}-${two(t.day)} ${two(t.hour)}:${two(t.minute)}';
 }

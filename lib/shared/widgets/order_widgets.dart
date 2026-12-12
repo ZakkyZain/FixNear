@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -254,50 +255,294 @@ class ReviewTile extends StatelessWidget {
   }
 }
 
-class SchedulePicker extends StatelessWidget {
-  const SchedulePicker({
-    super.key,
-    required this.dayIndex,
-    required this.slotIndex,
-    required this.onDay,
-    required this.onSlot,
-  });
+/// Pilih tanggal lewat kalender (hari ini sampai 7 hari ke depan). Nilainya selisih hari dari hari ini.
+class ScheduleDateField extends StatelessWidget {
+  const ScheduleDateField({super.key, required this.dayIndex, required this.onChanged, this.enabled});
 
   final int dayIndex;
-  final int? slotIndex;
-  final ValueChanged<int> onDay;
-  final ValueChanged<int> onSlot;
+  final ValueChanged<int> onChanged;
+
+  /// Tanggal yang bisa dipilih (mis. bukan hari libur dan masih ada jam kosong). Null = semua tanggal.
+  final bool Function(int dayIndex)? enabled;
+
+  static int _indexOf(DateTime d) => (DateTime(d.year, d.month, d.day).difference(dayDate(0)).inHours / 24).round();
+
+  Future<void> _pick(BuildContext context) async {
+    final ok = enabled ?? (int _) => true;
+    var initial = dayIndex;
+    if (!ok(initial)) {
+      final firstOk = [for (var i = 0; i <= scheduleMaxDays; i++) i].where(ok);
+      if (firstOk.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Tidak ada tanggal tersedia dalam 7 hari ke depan')),
+        );
+        return;
+      }
+      initial = firstOk.first;
+    }
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: dayDate(initial),
+      firstDate: dayDate(0),
+      lastDate: dayDate(scheduleMaxDays),
+      selectableDayPredicate: (d) => ok(_indexOf(d)),
+      helpText: 'Pilih tanggal kedatangan',
+      cancelText: 'Batal',
+      confirmText: 'Pilih',
+    );
+    if (picked == null) return;
+    onChanged(_indexOf(picked));
+  }
 
   @override
   Widget build(BuildContext context) {
+    return InkWell(
+      onTap: () => _pick(context),
+      borderRadius: BorderRadius.circular(10),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: AppColors.lineStrong),
+        ),
+        child: Row(
+          children: [
+            const Icon(Icons.calendar_month_outlined, color: AppColors.teal),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Tanggal', style: AppText.body(11.5, color: AppColors.mute)),
+                  Text(
+                    dayIndex < 2 ? '${dayLabel(dayIndex)} · ${dateLabel(dayIndex)}' : dateLabel(dayIndex),
+                    style: AppText.body(14, weight: FontWeight.w700),
+                  ),
+                ],
+              ),
+            ),
+            const Icon(Icons.expand_more_rounded, color: AppColors.mute),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Pilih jam kedatangan bebas lewat jam putar. Hari ini hanya jam yang masih bisa dipesan (mengikuti jam sekarang).
+class ScheduleTimeField extends StatelessWidget {
+  const ScheduleTimeField({
+    super.key,
+    required this.dayIndex,
+    required this.time,
+    required this.onChanged,
+    this.problemOf,
+  });
+
+  final int dayIndex;
+  final TimeOfDay? time;
+  final ValueChanged<TimeOfDay> onChanged;
+
+  /// Alasan jam [start] tidak bisa dipakai (di luar jam kerja, libur, atau bentrok), atau null bila aman.
+  final String? Function(DateTime start)? problemOf;
+
+  Future<void> _pick(BuildContext context) async {
+    final earliest = earliestTime(dayIndex);
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: time ?? earliest ?? const TimeOfDay(hour: 9, minute: 0),
+      helpText: 'Pilih jam kedatangan',
+      cancelText: 'Batal',
+      confirmText: 'Pilih',
+      builder: (ctx, child) => MediaQuery(
+        data: MediaQuery.of(ctx).copyWith(alwaysUse24HourFormat: true),
+        child: child ?? const SizedBox.shrink(),
+      ),
+    );
+    if (picked == null || !context.mounted) return;
+    String? problem;
+    if (!timeAllowed(dayIndex, picked)) {
+      problem = dayIndex == 0 && earliest != null
+          ? 'Jam paling cepat hari ini ${timeText(earliest)}'
+          : 'Pilih jam dalam 7 hari ke depan, minimal 30 menit dari sekarang';
+    } else {
+      problem = problemOf?.call(timeOn(dayIndex, picked));
+    }
+    if (problem != null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(problem)));
+      return;
+    }
+    onChanged(picked);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: () => _pick(context),
+      borderRadius: BorderRadius.circular(10),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: AppColors.lineStrong),
+        ),
+        child: Row(
+          children: [
+            const Icon(Icons.schedule_rounded, color: AppColors.teal),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Jam kedatangan', style: AppText.body(11.5, color: AppColors.mute)),
+                  Text(
+                    time == null ? 'Pilih jam' : timeText(time!),
+                    style: AppText.body(14, weight: FontWeight.w700, color: time == null ? AppColors.mute : AppColors.ink),
+                  ),
+                ],
+              ),
+            ),
+            const Icon(Icons.expand_more_rounded, color: AppColors.mute),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Tanggal dan jam kedatangan. Mengikuti jam perangkat: jam yang sudah lewat tidak bisa dipilih, usulan jam
+/// kosong diperbarui tiap beberapa detik, dan jam terpilih yang sudah tidak berlaku dikosongkan.
+class SchedulePicker extends StatefulWidget {
+  const SchedulePicker({
+    super.key,
+    required this.dayIndex,
+    required this.time,
+    required this.onDay,
+    required this.onTime,
+    this.isBusy,
+    this.problemOf,
+    this.hoursOf,
+    this.minutes = 60,
+    this.busyLabels = const [],
+  });
+
+  final int dayIndex;
+  final TimeOfDay? time;
+  final ValueChanged<int> onDay;
+
+  /// Null bila jam terpilih sudah tidak berlaku (mis. lewat karena waktu berjalan).
+  final ValueChanged<TimeOfDay?> onTime;
+
+  /// Jam yang bentrok dengan pesanan teknisi (dipakai untuk usulan jam kosong).
+  final bool Function(DateTime start)? isBusy;
+
+  /// Alasan jam [start] tidak bisa dipakai (di luar jam kerja, libur, atau bentrok), atau null bila aman.
+  final String? Function(DateTime start)? problemOf;
+
+  /// Jam kerja teknisi pada hari ke-[dayIndex]; mengembalikan null bila libur. Null = jam kerja tidak diketahui.
+  final DayHours? Function(int dayIndex)? hoursOf;
+
+  /// Lama pengerjaan (menit), dipakai agar usulan jam selesai sebelum tutup.
+  final int minutes;
+
+  /// Jam terisi teknisi pada hari terpilih, mis. "10.00–11.30".
+  final List<String> busyLabels;
+
+  @override
+  State<SchedulePicker> createState() => _SchedulePickerState();
+}
+
+class _SchedulePickerState extends State<SchedulePicker> {
+  Timer? _tick;
+
+  @override
+  void initState() {
+    super.initState();
+    _tick = Timer.periodic(const Duration(seconds: 20), (_) {
+      if (!mounted) return;
+      final t = widget.time;
+      if (t != null && !timeAllowed(widget.dayIndex, t)) widget.onTime(null);
+      setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _tick?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final now = TimeOfDay.fromDateTime(DateTime.now());
+    final earliest = earliestTime(widget.dayIndex);
+    final busy = widget.isBusy ?? (DateTime _) => false;
+    final hoursOf = widget.hoursOf;
+    final hours = hoursOf?.call(widget.dayIndex);
+    final closed = hoursOf != null && hours == null;
+    final suggestions = closed ? const <TimeOfDay>[] : suggestTimes(widget.dayIndex, busy, hours: hours, minutes: widget.minutes);
+    // Tanggal bisa dipilih bila teknisi buka dan masih ada jam kosong.
+    bool dayOk(int i) {
+      if (hoursOf == null) return true;
+      final h = hoursOf(i);
+      return h != null && suggestTimes(i, busy, hours: h, minutes: widget.minutes, count: 1).isNotEmpty;
+    }
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (var i = 0; i < scheduleDays.length; i++)
-              ChoiceChip(
-                label: Text(scheduleDays[i]),
-                selected: dayIndex == i,
-                onSelected: (_) => onDay(i),
-              ),
-          ],
+        ScheduleDateField(dayIndex: widget.dayIndex, onChanged: widget.onDay, enabled: dayOk),
+        const SizedBox(height: 10),
+        ScheduleTimeField(
+          dayIndex: widget.dayIndex,
+          time: widget.time,
+          problemOf: widget.problemOf,
+          onChanged: (t) => widget.onTime(t),
+        ),
+        const SizedBox(height: 8),
+        if (closed)
+          Text(
+            'Teknisi libur pada tanggal ini. Pilih tanggal lain di kalender.',
+            style: AppText.body(12, color: AppColors.danger, height: 1.4),
+          )
+        else if (hours != null)
+          Text(
+            'Jam kerja teknisi ${timeText(hours.open)}–${timeText(hours.close)}.',
+            style: AppText.body(12, color: AppColors.mute, height: 1.4),
+          ),
+        Text(
+          widget.dayIndex == 0
+              ? 'Sekarang ${timeText(now)}. ${earliest == null ? 'Hari ini sudah tidak ada jam tersisa, pilih tanggal lain.' : 'Pesanan hari ini paling cepat ${timeText(earliest)}.'}'
+              : 'Pilih jam sesuai waktu setempat di perangkatmu.',
+          style: AppText.body(12, color: AppColors.mute, height: 1.4),
         ),
         const SizedBox(height: 12),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (var i = 0; i < scheduleSlots.length; i++)
-              ChoiceChip(
-                label: Text(scheduleSlots[i]),
-                selected: slotIndex == i,
-                onSelected: slotDisabled(dayIndex, i) ? null : (_) => onSlot(i),
-              ),
-          ],
-        ),
+        Text('Jam kosong terdekat', style: AppText.body(12, weight: FontWeight.w700)),
+        const SizedBox(height: 8),
+        if (suggestions.isEmpty)
+          Text('Tidak ada jam kosong di tanggal ini.', style: AppText.body(12.5, color: AppColors.mute))
+        else
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final t in suggestions)
+                ChoiceChip(
+                  label: Text(timeText(t)),
+                  selected: widget.time == t,
+                  onSelected: (_) => widget.onTime(t),
+                ),
+            ],
+          ),
+        if (widget.busyLabels.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          Text(
+            'Jam terisi: ${widget.busyLabels.join(', ')}. Pilih jam lain agar tidak bertabrakan.',
+            style: AppText.body(12, color: AppColors.mute, height: 1.4),
+          ),
+        ],
       ],
     );
   }
