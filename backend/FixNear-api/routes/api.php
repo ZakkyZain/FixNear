@@ -19,6 +19,7 @@ use App\Http\Controllers\Api\TechnicianController;
 use App\Http\Controllers\Api\TrackingController;
 use App\Http\Controllers\Api\VoucherController;
 use App\Http\Controllers\Api\WalletController;
+use App\Http\Controllers\Api\WorkHoursController;
 use Illuminate\Support\Facades\Route;
 
 // Semua rute di sini otomatis berawalan /api.
@@ -51,6 +52,7 @@ Route::middleware('auth:sanctum')->group(function () {
 
     Route::get('technicians/nearby', [TechnicianController::class, 'nearby']);
     Route::get('technicians/{id}', [TechnicianController::class, 'show'])->whereNumber('id');
+    Route::get('technicians/{id}/schedule', [TechnicianController::class, 'schedule'])->whereNumber('id');
     Route::get('technicians/{id}/services', [TechnicianServiceController::class, 'forTechnician'])->whereNumber('id');
 
     // Detail order boleh dibuka customer pemilik dan teknisi yang ditugaskan.
@@ -100,6 +102,11 @@ Route::middleware('auth:sanctum')->group(function () {
 
         Route::get('wallet', [WalletController::class, 'show']);
         Route::post('wallet/withdraw', [WalletController::class, 'withdraw']);
+
+        Route::get('work-hours', [WorkHoursController::class, 'show']);
+        Route::put('work-hours', [WorkHoursController::class, 'update']);
+        Route::post('days-off', [WorkHoursController::class, 'addDayOff']);
+        Route::delete('days-off/{date}', [WorkHoursController::class, 'removeDayOff'])->where('date', '[0-9]{4}-[0-9]{2}-[0-9]{2}');
 
         Route::get('reviews/mine', [ReviewController::class, 'mine']);
         Route::get('jobs', [JobController::class, 'index']);

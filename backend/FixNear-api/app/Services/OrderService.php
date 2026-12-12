@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Models\Voucher;
 use App\Support\Geo;
 use App\Support\Media;
+use Carbon\Carbon;
 use Carbon\CarbonInterface;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -17,7 +18,12 @@ use Illuminate\Validation\ValidationException;
 
 class OrderService
 {
-    public function __construct(private TechnicianFinder $finder, private NotificationService $notifications) {}
+    public function __construct(
+        private TechnicianFinder $finder,
+        private NotificationService $notifications,
+        private ScheduleService $schedule,
+        private WorkHoursService $hours,
+    ) {}
 
     /**
      * Buat pesanan. Harga dihitung di sini (nilai dari klien tidak dipercaya).
@@ -83,6 +89,12 @@ class OrderService
             $eta = Geo::etaMinutes(Geo::distanceKm($lat, $lng, $p->latitude, $p->longitude));
         }
 
+        // Teknisi boleh menerima banyak pesanan asalkan jamnya tidak bertabrakan.
+        if ($technician) {
+            $start = $asap ? now() : Carbon::parse($data['scheduled_at']);
+            $this->assertFree($technician->id, $start, ($asap ? (int) $eta : 0) + $this->schedule->duration($service, $units));
+        }
+
         $order = DB::transaction(function () use ($customer, $service, $package, $technician, $data, $lat, $lng, $asap, $units, $unitPrice, $subtotal, $voucher, $discount, $travel, $appFee, $eta) {
             $order = new Order([
                 'customer_id' => $customer->id,
@@ -122,6 +134,26 @@ class OrderService
         return $order;
     }
 
+    /** Tolak (422) bila di luar jam kerja teknisi atau jam [start, start + minutes] bertabrakan dengan pesanan yang sudah diterima teknisi. */
+    private function assertFree(int $techId, CarbonInterface $start, int $minutes, ?int $ignoreOrderId = null): void
+    {
+        $end = $start->copy()->addMinutes($minutes);
+
+        // Pesanan harus di hari dan jam kerja teknisi, dan selesai sebelum jam tutup.
+        $window = $this->hours->window($techId, $start);
+        if ($window === null) {
+            abort(422, 'Teknisi libur pada tanggal itu. Pilih tanggal lain.');
+        }
+        if ($start < $window[0] || $end > $window[1]) {
+            abort(422, 'Di luar jam kerja teknisi ('.$window[0]->format('H.i').'–'.$window[1]->format('H.i').'). Pilih jam lain.');
+        }
+
+        $busy = $this->schedule->conflict($techId, $start, $end, $ignoreOrderId);
+        if ($busy) {
+            abort(422, 'Teknisi sudah ada pesanan '.$this->schedule->describe($busy).'. Pilih jam atau teknisi lain.');
+        }
+    }
+
     /** Batalkan selama teknisi belum mulai mengerjakan. Mengembalikan false bila status tidak mengizinkan. */
     public function cancel(Order $order, ?string $reason): bool
     {
@@ -138,6 +170,10 @@ class OrderService
     /** Ubah jadwal selama teknisi belum berangkat. */
     public function reschedule(Order $order, CarbonInterface $when): bool
     {
+        if ($order->technician_id) {
+            $order->loadMissing('service');
+            $this->assertFree($order->technician_id, $when, $this->schedule->duration($order->service, (int) $order->units), $order->id);
+        }
         $done = Order::whereKey($order->id)
             ->whereIn('status', [OrderStatus::Searching->value, OrderStatus::Scheduled->value])
             ->update(['asap' => false, 'scheduled_at' => $when, 'eta_minutes' => null]) > 0;
