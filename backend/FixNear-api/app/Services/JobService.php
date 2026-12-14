@@ -145,9 +145,9 @@ class JobService
         } else {
             $values['completed_at'] = now();
             $values['warranty_until'] = now()->addDays($order->service->warranty_days)->toDateString();
-            if ($order->payment === Order::CASH) {
-                $values['paid_at'] = now(); // tunai: dibayar langsung ke teknisi saat selesai
-            }
+            // tunai: dibayar langsung ke teknisi. Non-tunai: belum ada penyedia pembayaran, jadi dianggap lunas saat selesai.
+            // shortcut: pembayaran simulasi, ganti dengan konfirmasi webhook saat penyedia pembayaran terpasang.
+            $values['paid_at'] = $order->paid_at ?? now();
         }
 
         DB::transaction(function () use ($tech, $order, $from, $to, $values) {
