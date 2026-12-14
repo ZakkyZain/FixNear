@@ -89,7 +89,7 @@ class NotificationStore {
       final last = _lastId;
       if (last != null) {
         for (final n in list.where((n) => n.id > last && n.unread).toList().reversed) {
-          LocalNotifier.show(n.id, n.title, n.body);
+          LocalNotifier.show(n.id, n.title, n.body, payload: '${n.id}');
         }
       }
       if (list.isNotEmpty) {

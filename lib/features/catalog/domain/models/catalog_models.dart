@@ -154,6 +154,7 @@ class Technician {
     this.photoUrl,
     this.reviewsCount = 0,
     this.rateFrom = 0,
+    this.businessName,
   });
 
   /// id pengguna teknisi di backend (dalam bentuk teks).
@@ -166,6 +167,7 @@ class Technician {
   final String? photoUrl;
   final int reviewsCount;
   final int rateFrom;
+  final String? businessName;
 
   /// Dipakai sebagai pengganti teknisi pada pesanan yang belum diterima siapa pun.
   static const waiting = Technician(

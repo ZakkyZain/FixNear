@@ -23,7 +23,9 @@ class _TechHomePageState extends State<TechHomePage> {
   bool _online = AuthSession.technician?.online ?? true;
 
   Future<void> _toggleOnline(bool value) async {
-    final result = await TechJobStore.setOnline(value, current: _online);
+    final previous = _online;
+    setState(() => _online = value); // langsung berubah; dikembalikan bila server menolak
+    final result = await TechJobStore.setOnline(value, current: previous);
     if (mounted) setState(() => _online = result);
   }
 

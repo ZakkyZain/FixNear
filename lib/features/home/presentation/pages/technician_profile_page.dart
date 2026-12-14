@@ -114,6 +114,8 @@ class _TechnicianProfilePageState extends State<TechnicianProfilePage> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(t.name, style: AppText.display(20, spacing: -0.3)),
+                      if (t.businessName != null && t.businessName!.isNotEmpty)
+                        Text(t.businessName!, style: AppText.body(14, weight: FontWeight.w700, color: AppColors.tealDark)),
                       Text('Teknisi ${t.skill}', style: AppText.body(13, color: AppColors.mute)),
                       const SizedBox(height: 6),
                       Row(

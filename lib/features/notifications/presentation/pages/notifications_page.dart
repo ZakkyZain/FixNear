@@ -4,6 +4,7 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/format.dart';
 import '../../../../shared/widgets/app_widgets.dart';
 import '../../data/notification_store.dart';
+import '../../open_notification.dart';
 
 class NotificationsPage extends StatefulWidget {
   const NotificationsPage({super.key});
@@ -42,7 +43,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
               child: Text(group, style: AppText.body(12, weight: FontWeight.w700, color: AppColors.mute)),
             ));
           }
-          children.add(_Row(item: n, onTap: () => NotificationStore.markRead(n)));
+          children.add(_Row(item: n, onTap: () => openNotification(n)));
         }
 
         return Scaffold(

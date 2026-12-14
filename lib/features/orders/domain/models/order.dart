@@ -72,6 +72,7 @@ class OrderRecord {
         distance: '',
         price: '',
         photoUrl: t['photo_url'] as String?,
+        businessName: t['business_name'] as String?,
       );
     } else if (service['category'] is String) {
       tech = Technician(

@@ -3,10 +3,13 @@
 namespace App\Services;
 
 use App\Enums\OrderStatus;
+use App\Models\Message;
 use App\Models\Order;
 use App\Models\Service;
 use App\Models\User;
 use App\Support\Geo;
+use App\Support\ScheduleLabel;
+use Illuminate\Support\Str;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -96,6 +99,11 @@ class JobService
         if ($affected === 0) {
             abort(409, 'Pekerjaan sudah diambil teknisi lain atau dibatalkan');
         }
+
+        // Pesan otomatis dari pelanggan berisi ringkasan pesanan, supaya percakapan langsung punya konteks.
+        $text = 'Halo, saya memesan '.$order->service->name.' untuk '.ScheduleLabel::make((bool) $order->asap, $order->scheduled_at)
+            .'. Alamat: '.$order->address.'.'.($order->notes ? ' Keluhan: '.$order->notes : '');
+        Message::create(['order_id' => $order->id, 'sender_id' => $order->customer_id, 'body' => Str::limit($text, 990)]);
 
         $this->notifications->accepted($order->refresh());
     }

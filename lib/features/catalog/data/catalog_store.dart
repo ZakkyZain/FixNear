@@ -154,6 +154,7 @@ class CatalogStore {
         photoUrl: j['photo_url'] as String?,
         reviewsCount: j['reviews_count'] as int? ?? 0,
         rateFrom: j['rate_from'] as int,
+        businessName: j['business_name'] as String?,
       ),
       dLat: (j['latitude'] as num).toDouble() - center.latitude,
       dLng: (j['longitude'] as num).toDouble() - center.longitude,

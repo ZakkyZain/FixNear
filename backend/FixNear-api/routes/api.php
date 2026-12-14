@@ -66,6 +66,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('orders/{code}/tracking', [TrackingController::class, 'show'])->where('code', 'FN-[0-9]+');
     Route::get('chats', [MessageController::class, 'index']);
     Route::get('chats/{userId}/messages', [MessageController::class, 'messages'])->whereNumber('userId');
+    Route::delete('chats/{userId}', [MessageController::class, 'destroy'])->whereNumber('userId');
     Route::post('chats/{userId}/messages', [MessageController::class, 'store'])->whereNumber('userId')->middleware('throttle:60,1');
 
     Route::middleware('role:customer')->group(function () {

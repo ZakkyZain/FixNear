@@ -233,7 +233,7 @@ class TechJobStore {
   static Future<bool> setOnline(bool online, {required bool current}) async {
     try {
       final data = await ApiClient.put('/me/online', body: {'online': online});
-      await refresh();
+      refresh(); // tanpa await: tidak perlu menahan tombol
       return data['online'] as bool? ?? online;
     } on ApiException catch (e) {
       showToast(e.message);

@@ -12,9 +12,10 @@ class LocalNotifier {
     priority: Priority.high,
   );
 
-  static Future<void> init() async {
+  static Future<void> init(void Function(String? payload) onTap) async {
     await _plugin.initialize(
       const InitializationSettings(android: AndroidInitializationSettings('@mipmap/ic_launcher')),
+      onDidReceiveNotificationResponse: (r) => onTap(r.payload),
     );
     // Android 13+ meminta izin saat runtime.
     await _plugin
@@ -22,6 +23,6 @@ class LocalNotifier {
         ?.requestNotificationsPermission();
   }
 
-  static Future<void> show(int id, String title, String body) =>
-      _plugin.show(id, title, body, const NotificationDetails(android: _channel));
+  static Future<void> show(int id, String title, String body, {String? payload}) =>
+      _plugin.show(id, title, body, const NotificationDetails(android: _channel), payload: payload);
 }
