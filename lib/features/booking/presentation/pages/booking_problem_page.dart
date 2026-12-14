@@ -66,7 +66,7 @@ class _BookingProblemPageState extends State<BookingProblemPage> {
                 padding: const EdgeInsets.all(12),
                 child: Row(
                   children: [
-                    UserAvatar(size: 44, url: tech.photoUrl),
+                    UserAvatar(size: 44, url: tech.photoUrl, technician: true),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(

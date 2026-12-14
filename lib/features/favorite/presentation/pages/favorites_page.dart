@@ -70,7 +70,7 @@ class _FavoritesPageState extends State<FavoritesPage> {
                       ),
                       child: Row(
                         children: [
-                          UserAvatar(size: 56, url: t.photoUrl),
+                          UserAvatar(size: 56, url: t.photoUrl, technician: true),
                           const SizedBox(width: 12),
                           Expanded(
                             child: Column(

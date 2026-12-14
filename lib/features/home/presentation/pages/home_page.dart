@@ -585,6 +585,9 @@ class _TechnicianCard extends StatelessWidget {
 
   final Technician tech;
 
+  static final _defaultAvatar =
+      Image.asset('assets/images/default_avatar_technician.png', height: 112, width: double.infinity, fit: BoxFit.cover);
+
   @override
   Widget build(BuildContext context) {
     return AppCard(
@@ -601,11 +604,11 @@ class _TechnicianCard extends StatelessWidget {
                 height: 112,
                 width: double.infinity,
                 fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => const ImageSlot(height: 112, radius: 6),
+                errorBuilder: (_, __, ___) => _defaultAvatar,
               ),
             )
           else
-            const ImageSlot(height: 112, radius: 6),
+            ClipRRect(borderRadius: BorderRadius.circular(6), child: _defaultAvatar),
           const SizedBox(height: 8),
           Text(
             tech.name,

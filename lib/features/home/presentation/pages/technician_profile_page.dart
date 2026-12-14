@@ -107,7 +107,7 @@ class _TechnicianProfilePageState extends State<TechnicianProfilePage> {
             const SizedBox(height: 20),
             Row(
               children: [
-                UserAvatar(size: 80, radius: 40, url: t.photoUrl),
+                UserAvatar(size: 80, radius: 40, url: t.photoUrl, technician: true),
                 const SizedBox(width: 14),
                 Expanded(
                   child: Column(

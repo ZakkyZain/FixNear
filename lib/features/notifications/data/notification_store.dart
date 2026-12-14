@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/api/api_client.dart';
+import '../../../core/ui/local_notifier.dart';
 
 class NotificationItem {
   NotificationItem({
@@ -69,17 +70,34 @@ class NotificationStore {
 
   static int get unreadCount => items.value.where((n) => n.unread).length;
 
+  /// Id terbesar yang sudah pernah dilihat; null = belum ada muatan pertama sesi ini.
+  static int? _lastId;
+
   static void clear() {
     items.value = [];
+    _lastId = null;
   }
 
   /// Muat notifikasi. Gagal jaringan diabaikan (data lama tetap tampil).
   static Future<void> refresh() async {
     try {
       final data = await ApiClient.get('/notifications');
-      items.value = [
+      final list = [
         for (final n in data['notifications'] as List) NotificationItem.fromJson(n as Map<String, dynamic>),
       ];
+      // Muatan pertama hanya jadi dasar (tidak membanjiri notifikasi lama); setelah itu yang baru dimunculkan.
+      final last = _lastId;
+      if (last != null) {
+        for (final n in list.where((n) => n.id > last && n.unread).toList().reversed) {
+          LocalNotifier.show(n.id, n.title, n.body);
+        }
+      }
+      if (list.isNotEmpty) {
+        final top = list.map((n) => n.id).reduce((a, b) => a > b ? a : b);
+        if (last == null || top > last) _lastId = top;
+      }
+      _lastId ??= 0;
+      items.value = list;
     } on ApiException {
       // dicoba lagi pada putaran berikutnya
     }

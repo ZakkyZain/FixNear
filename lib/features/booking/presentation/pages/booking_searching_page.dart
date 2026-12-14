@@ -156,7 +156,7 @@ class _BookingSearchingPageState extends State<BookingSearchingPage>
                         ),
                       ),
                     ),
-                    Center(child: UserAvatar(size: 76, url: tech?.photoUrl)),
+                    Center(child: UserAvatar(size: 76, url: tech?.photoUrl, technician: true)),
                   ],
                 ),
               ),

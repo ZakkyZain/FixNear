@@ -5,6 +5,7 @@ import '../../../../core/ui/messenger.dart';
 import '../../../../shared/widgets/app_widgets.dart';
 import '../../../catalog/data/catalog_store.dart';
 import '../../domain/models/order.dart';
+import '../../../../shared/widgets/user_avatar.dart';
 
 class ReviewPage extends StatefulWidget {
   const ReviewPage({super.key, required this.orderId});
@@ -79,7 +80,7 @@ class _ReviewPageState extends State<ReviewPage> {
               padding: const EdgeInsets.all(12),
               child: Row(
                 children: [
-                  const ImageSlot(width: 48, height: 48),
+                  UserAvatar(size: 48, url: order.technician.photoUrl, technician: true),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(

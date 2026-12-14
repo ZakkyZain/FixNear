@@ -13,6 +13,7 @@ import 'order_detail_page.dart';
 import 'reschedule_page.dart';
 import 'review_page.dart';
 import 'warranty_page.dart';
+import '../../../../shared/widgets/user_avatar.dart';
 
 void _push(BuildContext context, Widget page) {
   Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
@@ -196,7 +197,7 @@ class _ActiveOrderCard extends StatelessWidget {
           const SizedBox(height: 16),
           Row(
             children: [
-              const ImageSlot(width: 48, height: 48),
+              UserAvatar(size: 48, url: o.technician.photoUrl, technician: true),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(

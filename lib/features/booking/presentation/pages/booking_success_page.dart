@@ -12,6 +12,7 @@ import '../../../orders/data/order_api.dart';
 import '../../../orders/domain/models/order.dart';
 import '../../../orders/presentation/pages/order_detail_page.dart';
 import '../../../tracking/presentation/pages/tracking_page.dart';
+import '../../../../shared/widgets/user_avatar.dart';
 
 class BookingSuccessPage extends StatelessWidget {
   const BookingSuccessPage({super.key, required this.orderId});
@@ -77,7 +78,7 @@ class BookingSuccessPage extends StatelessWidget {
                   children: [
                     Row(
                       children: [
-                        const ImageSlot(width: 48, height: 48),
+                        UserAvatar(size: 48, url: tech.photoUrl, technician: true),
                         const SizedBox(width: 12),
                         Expanded(
                           child: Column(

@@ -21,6 +21,7 @@ import 'cancel_order_page.dart';
 import 'reschedule_page.dart';
 import 'review_page.dart';
 import 'warranty_page.dart';
+import '../../../../shared/widgets/user_avatar.dart';
 
 Future<void> _payOrder(String code) async {
   try {
@@ -80,7 +81,7 @@ class OrderDetailPage extends StatelessWidget {
                   padding: const EdgeInsets.all(12),
                   child: Row(
                     children: [
-                      const ImageSlot(width: 48, height: 48),
+                      UserAvatar(size: 48, url: o.technician.photoUrl, technician: true),
                       const SizedBox(width: 12),
                       Expanded(
                         child: Column(
