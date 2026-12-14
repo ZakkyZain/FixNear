@@ -202,7 +202,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
             Stack(
               alignment: Alignment.center,
               children: [
-                UserAvatar(size: 96, radius: 48, url: user?.photoUrl),
+                UserAvatar(size: 96, radius: 48, url: user?.photoUrl, technician: user?.isTechnician ?? false),
                 if (_uploading)
                   Container(
                     width: 96,

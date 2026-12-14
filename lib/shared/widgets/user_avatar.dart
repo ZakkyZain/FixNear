@@ -1,30 +1,32 @@
 import 'package:flutter/material.dart';
 
-import 'app_widgets.dart';
-
-/// Foto profil bulat-bersudut; memakai ImageSlot kalau belum ada foto atau gagal dimuat.
+/// Foto profil bulat-bersudut; memakai gambar siluet bawaan kalau belum ada foto atau gagal dimuat.
 class UserAvatar extends StatelessWidget {
-  const UserAvatar({super.key, required this.size, this.url, this.radius = 10});
+  const UserAvatar({super.key, required this.size, this.url, this.radius = 10, this.technician = false});
 
   final double size;
   final String? url;
   final double radius;
 
+  /// Teknisi memakai siluet berhelm sebagai gambar bawaan.
+  final bool technician;
+
   @override
   Widget build(BuildContext context) {
-    final placeholder = ImageSlot(width: size, height: size, radius: radius);
+    final placeholder = Image.asset(technician ? 'assets/images/default_avatar_technician.png' : 'assets/images/default_avatar.png', width: size, height: size, fit: BoxFit.cover);
     final photo = url;
-    if (photo == null) return placeholder;
     return ClipRRect(
       borderRadius: BorderRadius.circular(radius),
-      child: Image.network(
-        photo,
-        key: ValueKey(photo),
-        width: size,
-        height: size,
-        fit: BoxFit.cover,
-        errorBuilder: (_, __, ___) => placeholder,
-      ),
+      child: photo == null
+          ? placeholder
+          : Image.network(
+              photo,
+              key: ValueKey(photo),
+              width: size,
+              height: size,
+              fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) => placeholder,
+            ),
     );
   }
 }

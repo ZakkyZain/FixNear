@@ -7,6 +7,7 @@ import '../../../../shared/widgets/user_avatar.dart';
 import '../../../account/presentation/pages/edit_profile_page.dart';
 import '../../../auth/data/auth_service.dart';
 import '../../domain/models/job.dart';
+import '../../../notifications/presentation/pages/notifications_page.dart';
 import 'tech_reviews_page.dart';
 import 'tech_services_page.dart';
 import 'tech_work_hours_page.dart';
@@ -34,7 +35,7 @@ class TechAccountPage extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      UserAvatar(size: 64, url: user?.photoUrl),
+                      UserAvatar(size: 64, url: user?.photoUrl, technician: true),
                       const SizedBox(width: 14),
                       Expanded(
                         child: Column(
@@ -94,6 +95,20 @@ class TechAccountPage extends StatelessWidget {
                           const Icon(Icons.chevron_right_rounded, color: AppColors.mute),
                         ],
                       ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  AppCard(
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const NotificationsPage()),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.notifications_none_rounded, color: AppColors.teal),
+                        const SizedBox(width: 10),
+                        Expanded(child: Text('Notifikasi', style: AppText.body(14, weight: FontWeight.w700))),
+                        const Icon(Icons.chevron_right_rounded, color: AppColors.mute),
+                      ],
                     ),
                   ),
                   const SizedBox(height: 12),

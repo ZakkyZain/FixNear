@@ -6,6 +6,7 @@ import '../../../auth/data/auth_service.dart';
 import '../../../auth/presentation/pages/register_technician_page.dart';
 import '../../../address/presentation/pages/saved_addresses_page.dart';
 import '../../../favorite/presentation/pages/favorites_page.dart';
+import '../../../notifications/presentation/pages/notifications_page.dart';
 import '../../../voucher/presentation/pages/vouchers_page.dart';
 import 'edit_profile_page.dart';
 import 'payment_methods_page.dart';
@@ -80,9 +81,9 @@ class AccountPage extends StatelessWidget {
             _MenuData('Syarat & ketentuan', Icons.description_outlined),
           ]),
           const SizedBox(height: 20),
-          const _Group(title: 'Pengaturan', rows: [
-            _MenuData('Notifikasi', Icons.notifications_none_rounded),
-            _MenuData('Bahasa', Icons.language_rounded),
+          _Group(title: 'Pengaturan', rows: [
+            _MenuData('Notifikasi', Icons.notifications_none_rounded, page: () => const NotificationsPage()),
+            const _MenuData('Bahasa', Icons.language_rounded),
           ]),
           const SizedBox(height: 24),
           OutlineAppButton(
