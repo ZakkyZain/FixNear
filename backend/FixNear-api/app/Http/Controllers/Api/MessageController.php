@@ -10,6 +10,7 @@ use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Pesan antara customer dan teknisi. Satu percakapan per pasangan customer-teknisi,
@@ -34,12 +35,16 @@ class MessageController extends Controller
             ->whereIn('id', Message::selectRaw('MAX(id)')->whereIn('order_id', $orders->pluck('id'))->groupBy('order_id'))
             ->get()->keyBy('order_id');
 
+        $clears = DB::table('chat_clears')->where('user_id', $user->id)->pluck('last_message_id', 'other_id');
+
         $rows = $orders->groupBy(fn (Order $o) => $asTech ? $o->customer_id : $o->technician_id)
-            ->map(function ($group) use ($user, $asTech, $lastByOrder) {
+            ->map(function ($group) use ($user, $asTech, $lastByOrder, $clears) {
                 /** @var Order $latest */
                 $latest = $group->first();   // $orders sudah urut id terbaru dulu
                 $other = $asTech ? $latest->customer : $latest->technician;
-                $last = $group->map(fn (Order $o) => $lastByOrder->get($o->id))->filter()->sortByDesc('id')->first();
+                $cleared = (int) ($clears[$other->id] ?? 0);   // pesan <= id ini sudah dihapus oleh user ini
+                $last = $group->map(fn (Order $o) => $lastByOrder->get($o->id))
+                    ->filter(fn ($m) => $m && $m->id > $cleared)->sortByDesc('id')->first();
 
                 return [
                     'id' => $other->id,
@@ -47,6 +52,7 @@ class MessageController extends Controller
                     'photo_url' => $other->photoUrl(),
                     'service' => $latest->service->name,
                     'order_code' => $latest->code,
+                    'hidden' => $cleared > 0 && $last === null,
                     'open' => $group->contains(fn (Order $o) => $o->status->value !== 'cancelled'),
                     'unread' => (int) $group->sum('unread'),
                     'last_message' => $last ? $this->present($last, $user) : null,
@@ -67,7 +73,8 @@ class MessageController extends Controller
             abort(404, 'Percakapan tidak ditemukan');
         }
 
-        $query = Message::whereIn('order_id', $orderIds)->orderBy('id');
+        $cleared = (int) DB::table('chat_clears')->where('user_id', $user->id)->where('other_id', $userId)->value('last_message_id');
+        $query = Message::whereIn('order_id', $orderIds)->where('id', '>', $cleared)->orderBy('id');
         if ($request->filled('after')) {
             $query->where('id', '>', (int) $request->query('after'));
         }
@@ -76,6 +83,29 @@ class MessageController extends Controller
         Message::whereIn('order_id', $orderIds)->whereNull('read_at')->where('sender_id', '!=', $user->id)->update(['read_at' => now()]);
 
         return response()->json(['messages' => $messages->map(fn (Message $m) => $this->present($m, $user))->values()]);
+    }
+
+    /** DELETE /chats/{userId} - hapus seluruh percakapan untuk user ini saja; lawan bicara tetap punya riwayatnya. */
+    public function destroy(Request $request, int $userId): JsonResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+        $orderIds = $this->pairOrders($user, $userId)->pluck('id');
+        if ($orderIds->isEmpty()) {
+            abort(404, 'Percakapan tidak ditemukan');
+        }
+
+        DB::table('chat_clears')->upsert([[
+            'user_id' => $user->id,
+            'other_id' => $userId,
+            'last_message_id' => (int) Message::whereIn('order_id', $orderIds)->max('id'),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]], ['user_id', 'other_id'], ['last_message_id', 'updated_at']);
+
+        Message::whereIn('order_id', $orderIds)->whereNull('read_at')->where('sender_id', '!=', $user->id)->update(['read_at' => now()]);
+
+        return response()->json(['deleted' => true]);
     }
 
     /** POST /chats/{userId}/messages  body: {"body": "..."} */

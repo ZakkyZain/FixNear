@@ -75,25 +75,26 @@ class TrackingAndChatTest extends ApiTestCase
         $this->actingAsApi($customer)->postJson("/api/chats/{$tech->id}/messages", ['body' => '  Halo, pagar tidak dikunci  '])
             ->assertCreated()->assertJsonPath('body', 'Halo, pagar tidak dikunci')->assertJsonPath('mine', true);
 
-        // Teknisi melihat 1 pesan belum terbaca di daftar chat.
+        // Teknisi melihat 2 pesan belum terbaca: pesan otomatis dari accept + pesan di atas.
         $this->actingAsApi($tech)->getJson('/api/chats')
             ->assertOk()
             ->assertJsonCount(1, 'chats')
             ->assertJsonPath('chats.0.id', $customer->id)
             ->assertJsonPath('chats.0.order_code', $code)
-            ->assertJsonPath('chats.0.unread', 1)
+            ->assertJsonPath('chats.0.unread', 2)
             ->assertJsonPath('chats.0.last_message.body', 'Halo, pagar tidak dikunci')
             ->assertJsonPath('chats.0.name', $customer->name);
 
         $this->getJson("/api/chats/{$customer->id}/messages")
-            ->assertOk()->assertJsonCount(1, 'messages')->assertJsonPath('messages.0.mine', false);
+            ->assertOk()->assertJsonCount(2, 'messages')->assertJsonPath('messages.0.mine', false)
+            ->assertJsonPath('messages.0.body', fn ($b) => str_starts_with($b, 'Halo, saya memesan '));
 
         $this->getJson('/api/chats')->assertJsonPath('chats.0.unread', 0);
 
         $this->postJson("/api/chats/{$customer->id}/messages", ['body' => 'Siap kak, saya berangkat'])->assertCreated();
 
         // Polling dengan after= hanya mengembalikan pesan baru.
-        $first = $this->actingAsApi($customer)->getJson("/api/chats/{$tech->id}/messages")->json('messages.0.id');
+        $first = $this->actingAsApi($customer)->getJson("/api/chats/{$tech->id}/messages")->json('messages.1.id');
         $this->getJson("/api/chats/{$tech->id}/messages?after={$first}")
             ->assertOk()->assertJsonCount(1, 'messages')->assertJsonPath('messages.0.body', 'Siap kak, saya berangkat');
     }
@@ -110,7 +111,24 @@ class TrackingAndChatTest extends ApiTestCase
 
         // Satu baris saja, menunjuk pesanan terbaru; riwayat dari kedua pesanan menyatu.
         $this->getJson('/api/chats')->assertJsonCount(1, 'chats')->assertJsonPath('chats.0.order_code', $second);
-        $this->getJson("/api/chats/{$tech->id}/messages")->assertJsonCount(2, 'messages');
+        $this->getJson("/api/chats/{$tech->id}/messages")->assertJsonCount(4, 'messages');
+    }
+
+    public function test_delete_conversation_is_per_user(): void
+    {
+        [$customer, $tech] = $this->acceptedOrder();
+
+        $this->actingAsApi($customer)->deleteJson("/api/chats/{$tech->id}")->assertOk();
+        $this->getJson('/api/chats')->assertJsonPath('chats.0.hidden', true);
+        $this->getJson("/api/chats/{$tech->id}/messages")->assertJsonCount(0, 'messages');
+
+        // Teknisi tetap melihat riwayatnya (pesan otomatis).
+        $this->actingAsApi($tech)->getJson("/api/chats/{$customer->id}/messages")->assertJsonCount(1, 'messages');
+
+        // Pesan baru memunculkan percakapan lagi, tanpa riwayat lama.
+        $this->postJson("/api/chats/{$customer->id}/messages", ['body' => 'Halo lagi'])->assertCreated();
+        $this->actingAsApi($customer)->getJson('/api/chats')->assertJsonPath('chats.0.hidden', false);
+        $this->getJson("/api/chats/{$tech->id}/messages")->assertJsonCount(1, 'messages');
     }
 
     public function test_chat_rules(): void

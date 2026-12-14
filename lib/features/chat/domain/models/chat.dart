@@ -9,6 +9,7 @@ class ChatMessage {
     required this.text,
     required this.fromMe,
     required this.time,
+    this.pending = false,
   });
 
   factory ChatMessage.fromJson(Map<String, dynamic> j) => ChatMessage(
@@ -22,6 +23,9 @@ class ChatMessage {
   final String text;
   final bool fromMe;
   final DateTime time;
+
+  /// Sudah tampil di layar tapi belum dikonfirmasi server.
+  final bool pending;
 }
 
 /// Satu percakapan = satu pasangan pelanggan-teknisi (semua pesanan di antara mereka). [id] adalah id pengguna lawan bicara.
@@ -33,6 +37,7 @@ class ChatThread {
     this.photoUrl,
     this.unread = 0,
     this.open = true,
+    this.hidden = false,
     this.lastText,
     this.lastTime,
     List<ChatMessage>? messages,
@@ -46,6 +51,9 @@ class ChatThread {
 
   /// False bila pesanan dibatalkan: pesan lama masih bisa dibaca, tapi tidak bisa mengirim.
   final bool open;
+
+  /// Percakapan sudah dihapus pengguna dan belum ada pesan baru: tidak ditampilkan di daftar.
+  bool hidden;
   String? lastText;
   DateTime? lastTime;
   final List<ChatMessage> messages;
@@ -94,6 +102,7 @@ class ChatStore {
       photoUrl: j['photo_url'] as String?,
       unread: j['unread'] as int,
       open: j['open'] as bool? ?? true,
+      hidden: j['hidden'] as bool? ?? false,
       lastText: last?['body'] as String?,
       lastTime: last == null ? null : DateTime.parse(last['created_at'] as String).toLocal(),
       messages: old?.messages,
@@ -105,7 +114,8 @@ class ChatStore {
     final thread = byId(id);
     if (thread == null) return;
     try {
-      final after = thread.messages.isEmpty ? null : thread.messages.last.id;
+      final confirmed = thread.messages.where((m) => !m.pending);
+      final after = confirmed.isEmpty ? null : confirmed.last.id;
       final data = await ApiClient.get(
         '/chats/$id/messages',
         query: after == null ? null : {'after': '$after'},
@@ -119,17 +129,48 @@ class ChatStore {
     }
   }
 
-  /// Kirim pesan. Mengembalikan true bila berhasil.
+  /// Hapus seluruh percakapan (hanya untuk pengguna ini). Langsung hilang dari daftar.
+  static Future<void> delete(String id) async {
+    final thread = byId(id);
+    if (thread == null) return;
+    thread
+      ..hidden = true
+      ..unread = 0
+      ..lastText = null
+      ..lastTime = null
+      ..messages.clear();
+    threads.value = [...threads.value];
+    try {
+      await ApiClient.delete('/chats/$id');
+    } on ApiException catch (e) {
+      showToast(e.message);
+      await refresh();
+    }
+  }
+
+  static int _tempId = 1 << 40; // lebih besar dari id server supaya pesan sementara tetap di paling bawah
+
+  /// Kirim pesan. Pesan langsung tampil, lalu diganti versi server. Mengembalikan true bila berhasil.
   static Future<bool> send(String id, String text) async {
     final thread = byId(id);
     final body = text.trim();
     if (thread == null || body.isEmpty) return false;
+    final temp = ChatMessage(id: ++_tempId, text: body, fromMe: true, time: DateTime.now(), pending: true);
+    _append(thread, [temp]);
+    threads.value = [...threads.value];
     try {
       final data = await ApiClient.post('/chats/$id/messages', body: {'body': body});
+      thread.messages.remove(temp);
       _append(thread, [ChatMessage.fromJson(data)]);
       threads.value = [...threads.value];
       return true;
     } on ApiException catch (e) {
+      thread.messages.remove(temp);
+      if (thread.messages.isNotEmpty) {
+        thread.lastText = thread.messages.last.text;
+        thread.lastTime = thread.messages.last.time;
+      }
+      threads.value = [...threads.value];
       showToast(e.message);
       return false;
     }

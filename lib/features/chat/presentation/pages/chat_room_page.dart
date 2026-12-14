@@ -55,7 +55,6 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
   final _scroll = ScrollController();
   Timer? _poll;
   int _shownCount = 0;
-  bool _sending = false;
   bool _loaded = false;
 
   @override
@@ -81,12 +80,10 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
   }
 
   Future<void> _send(String text) async {
-    if (_sending || text.trim().isEmpty) return;
-    setState(() => _sending = true);
+    if (text.trim().isEmpty) return;
+    _input.clear();
     final ok = await ChatStore.send(widget.threadId, text);
-    if (!mounted) return;
-    setState(() => _sending = false);
-    if (ok) _input.clear();
+    if (!ok && mounted && _input.text.isEmpty) _input.text = text; // gagal: kembalikan teksnya
   }
 
   void _scrollToEnd() {
@@ -176,7 +173,13 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
                         controller: _scroll,
                         padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
                         itemCount: thread.messages.length,
-                        itemBuilder: (context, index) => _Bubble(message: thread.messages[index]),
+                        itemBuilder: (context, index) {
+                          final m = thread.messages[index];
+                          final day = dayLabel(m.time);
+                          final newDay = index == 0 || day != dayLabel(thread.messages[index - 1].time);
+                          if (!newDay) return _Bubble(message: m);
+                          return Column(children: [_DayChip(label: day), _Bubble(message: m)]);
+                        },
                       ),
               ),
               if (!thread.open)
@@ -256,6 +259,24 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
           ),
         );
       },
+    );
+  }
+}
+
+class _DayChip extends StatelessWidget {
+  const _DayChip({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+        decoration: BoxDecoration(color: AppColors.bg, borderRadius: BorderRadius.circular(12)),
+        child: Text(label, style: AppText.body(11, weight: FontWeight.w600, color: AppColors.mute)),
+      ),
     );
   }
 }

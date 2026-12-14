@@ -26,7 +26,8 @@ class _ChatPageState extends State<ChatPage> {
       bottom: false,
       child: ValueListenableBuilder<List<ChatThread>>(
         valueListenable: ChatStore.threads,
-        builder: (context, threads, _) {
+        builder: (context, all, _) {
+          final threads = all.where((t) => !t.hidden).toList();
           final filtered = _query.isEmpty
               ? threads
               : threads
@@ -93,10 +94,25 @@ class _ChatPageState extends State<ChatPage> {
                 )
               else
                 for (var i = 0; i < filtered.length; i++)
-                  _ThreadRow(
-                    thread: filtered[i],
-                    onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute(builder: (_) => ChatRoomPage(threadId: filtered[i].id)),
+                  Dismissible(
+                    key: ValueKey(filtered[i].id),
+                    direction: DismissDirection.endToStart,
+                    confirmDismiss: (_) => _confirmDelete(context, filtered[i]),
+                    onDismissed: (_) => ChatStore.delete(filtered[i].id),
+                    background: Container(
+                      color: AppColors.danger,
+                      alignment: Alignment.centerRight,
+                      padding: const EdgeInsets.only(right: 20),
+                      child: const Icon(Icons.delete_outline_rounded, color: Colors.white),
+                    ),
+                    child: _ThreadRow(
+                      thread: filtered[i],
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute(builder: (_) => ChatRoomPage(threadId: filtered[i].id)),
+                      ),
+                      onLongPress: () async {
+                        if (await _confirmDelete(context, filtered[i])) ChatStore.delete(filtered[i].id);
+                      },
                     ),
                   ),
             ],
@@ -107,20 +123,41 @@ class _ChatPageState extends State<ChatPage> {
   }
 }
 
+Future<bool> _confirmDelete(BuildContext context, ChatThread t) async {
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: const Text('Hapus percakapan?'),
+      content: Text('Seluruh percakapan dengan ${t.name} dihapus dari akun Anda. ${t.name} tetap memiliki riwayatnya.'),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')),
+        TextButton(
+          onPressed: () => Navigator.pop(ctx, true),
+          style: TextButton.styleFrom(foregroundColor: AppColors.danger),
+          child: const Text('Hapus'),
+        ),
+      ],
+    ),
+  );
+  return ok ?? false;
+}
+
 class _ThreadRow extends StatelessWidget {
-  const _ThreadRow({required this.thread, required this.onTap});
+  const _ThreadRow({required this.thread, required this.onTap, required this.onLongPress});
 
   final ChatThread thread;
   final VoidCallback onTap;
+  final VoidCallback onLongPress;
 
   @override
   Widget build(BuildContext context) {
     final lastTime = thread.lastTime;
     return InkWell(
       onTap: onTap,
+      onLongPress: onLongPress,
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 12),
-        decoration: const BoxDecoration(border: Border(top: BorderSide(color: AppColors.line))),
+        decoration: const BoxDecoration(color: Colors.white, border: Border(top: BorderSide(color: AppColors.line))),
         child: Row(
           children: [
             UserAvatar(size: 48, radius: 24, url: thread.photoUrl),
