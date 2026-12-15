@@ -47,6 +47,8 @@ class OrderRecord {
     this.asap = false,
     this.warrantyUntil,
     this.warrantyClaimed = false,
+    this.warrantyActive = false,
+    this.warrantyStatus,
     this.reviewed = false,
     this.paid = false,
   });
@@ -122,6 +124,8 @@ class OrderRecord {
       asap: j['asap'] as bool? ?? false,
       warrantyUntil: _formatDate(j['warranty_until'] as String?),
       warrantyClaimed: (j['warranty_claimed'] as bool? ?? false) || (previous?.warrantyClaimed ?? false),
+      warrantyActive: _warrantyActive(j['warranty_until'] as String?),
+      warrantyStatus: j['warranty_status'] as String?,
       reviewed: (j['reviewed'] as bool? ?? false) || (previous?.reviewed ?? false),
       paid: j['paid'] as bool? ?? false,
     );
@@ -156,6 +160,12 @@ class OrderRecord {
   }
 
   /// "2026-12-14" -> "14/12/2026"
+  /// Masa garansi berlaku sampai akhir hari tanggal garansi.
+  static bool _warrantyActive(String? iso) {
+    final until = DateTime.tryParse(iso ?? '');
+    return until != null && DateTime.now().isBefore(DateTime(until.year, until.month, until.day + 1));
+  }
+
   static String? _formatDate(String? iso) {
     if (iso == null || iso.length < 10) return null;
     final p = iso.substring(0, 10).split('-');
@@ -186,6 +196,15 @@ class OrderRecord {
   final bool asap;
   String? warrantyUntil;
   bool warrantyClaimed;
+  final bool warrantyActive;
+  final String? warrantyStatus; // diajukan | disetujui | selesai
+
+  /// Keterangan klaim garansi untuk pelanggan.
+  String get warrantyClaimLabel => switch (warrantyStatus) {
+        'disetujui' => 'Klaim disetujui teknisi',
+        'selesai' => 'Klaim selesai',
+        _ => 'Klaim diajukan',
+      };
   bool reviewed;
 
   /// Sudah dibayar lewat aplikasi (atau tunai yang sudah diterima teknisi).

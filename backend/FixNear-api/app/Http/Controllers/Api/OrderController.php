@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\CancelOrderRequest;
+use App\Http\Requests\ClaimWarrantyRequest;
 use App\Http\Requests\RescheduleOrderRequest;
 use App\Http\Requests\StoreOrderRequest;
 use App\Http\Requests\UploadOrderPhotosRequest;
@@ -99,11 +100,33 @@ class OrderController extends Controller
         return $this->respond($request->user(), $code);
     }
 
+    /** POST /orders/{code}/warranty - klaim garansi sekali per pesanan, selama masa garansi. Foto bukti lewat /photos. */
+    public function claimWarranty(ClaimWarrantyRequest $request, string $code): JsonResponse
+    {
+        $order = $this->ownOrder($request->user(), $code);
+        if ($order->status !== OrderStatus::Done || ! $order->warranty_until) {
+            abort(409, 'Klaim garansi hanya untuk pesanan yang sudah selesai');
+        }
+        if ($order->warranty_until->endOfDay()->isPast()) {
+            abort(409, 'Masa garansi sudah berakhir');
+        }
+        if ($order->warranty_claimed) {
+            abort(409, 'Klaim garansi sudah diajukan');
+        }
+
+        $data = $request->validated();
+        $this->orders->claimWarranty(
+            $order, $data['reason'], $data['description'], Carbon::createFromFormat('Y-m-d H:i', $data['visit_at']),
+        );
+
+        return $this->respond($request->user(), $code);
+    }
+
     /** POST /orders/{code}/photos (multipart: photos[]) */
     public function photos(UploadOrderPhotosRequest $request, string $code): JsonResponse
     {
         $order = $this->ownOrder($request->user(), $code);
-        if (! $order->status->isActive()) {
+        if (! $order->status->isActive() && ! $order->warranty_claimed) {   // klaim garansi boleh menambah foto bukti
             abort(409, 'Foto tidak bisa ditambah ke pesanan yang sudah selesai');
         }
 

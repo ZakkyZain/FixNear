@@ -1,3 +1,5 @@
+import 'package:image_picker/image_picker.dart';
+
 import '../../../core/utils/schedule.dart';
 import '../../../core/api/api_client.dart';
 import '../../booking/domain/models/booking_draft.dart';
@@ -53,6 +55,29 @@ class OrderApi {
 
   static Future<void> cancel(String code, {String? reason}) async {
     await ApiClient.post('/orders/$code/cancel', body: {if (reason != null && reason.isNotEmpty) 'reason': reason});
+    await OrderStore.refresh();
+  }
+
+  /// Ajukan klaim garansi, lalu unggah foto bukti (kegagalan unggah foto tidak membatalkan klaim).
+  static Future<void> claimWarranty(
+    String code, {
+    required String reason,
+    required String description,
+    required DateTime visitAt,
+    List<XFile> photos = const [],
+  }) async {
+    await ApiClient.post('/orders/$code/warranty', body: {
+      'reason': reason,
+      'description': description,
+      'visit_at': scheduleParam(visitAt),
+    });
+    if (photos.isNotEmpty) {
+      try {
+        await ApiClient.postPhotos('/orders/$code/photos', photos);
+      } on ApiException {
+        // klaim tetap tercatat tanpa foto
+      }
+    }
     await OrderStore.refresh();
   }
 

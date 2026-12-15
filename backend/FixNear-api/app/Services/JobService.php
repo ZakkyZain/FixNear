@@ -75,6 +75,18 @@ class JobService
         return Geo::distanceKm($p->latitude, $p->longitude, $order->latitude, $order->longitude);
     }
 
+    /** Teknisi memproses klaim garansi: diajukan -> disetujui -> selesai. */
+    public function updateWarranty(Order $order, string $to): void
+    {
+        $claim = $order->warrantyClaim ?? abort(409, 'Belum ada klaim garansi untuk pesanan ini');
+        $next = ['diajukan' => 'disetujui', 'disetujui' => 'selesai'][$claim->status] ?? null;
+        if ($next !== $to) {
+            abort(409, $claim->status === 'selesai' ? 'Klaim garansi sudah selesai' : 'Klaim harus disetujui dulu sebelum diselesaikan');
+        }
+        $claim->update(['status' => $to]);
+        $this->notifications->warrantyUpdated($order, $to);
+    }
+
     public function accept(User $tech, Order $order): void
     {
         $eta = $order->asap ? Geo::etaMinutes($this->distanceKm($tech, $order)) : null;

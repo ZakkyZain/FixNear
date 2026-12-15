@@ -3,17 +3,21 @@
 namespace App\Services;
 
 use App\Enums\OrderStatus;
+use App\Models\Message;
 use App\Models\Order;
 use App\Models\OrderPhoto;
 use App\Models\Service;
 use App\Models\User;
 use App\Models\Voucher;
+use App\Models\WarrantyClaim;
 use App\Support\Geo;
 use App\Support\Media;
+use App\Support\ScheduleLabel;
 use Carbon\Carbon;
 use Carbon\CarbonInterface;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class OrderService
@@ -24,6 +28,21 @@ class OrderService
         private ScheduleService $schedule,
         private WorkHoursService $hours,
     ) {}
+
+    /** Catat klaim garansi, kirim ringkasannya ke chat teknisi (dari pelanggan), dan beri tahu teknisi. */
+    public function claimWarranty(Order $order, string $reason, string $description, CarbonInterface $visitAt): void
+    {
+        DB::transaction(function () use ($order, $reason, $description, $visitAt) {
+            WarrantyClaim::create(['order_id' => $order->id, 'reason' => $reason, 'description' => $description, 'visit_at' => $visitAt]);
+            $order->forceFill(['warranty_claimed' => true])->save();
+            Message::create([
+                'order_id' => $order->id,
+                'sender_id' => $order->customer_id,
+                'body' => Str::limit("Klaim garansi: {$reason}. {$description} Jadwal kunjungan ulang: ".ScheduleLabel::make(false, $visitAt).'.', 990),
+            ]);
+        });
+        $this->notifications->warrantyClaimed($order);
+    }
 
     /**
      * Buat pesanan. Harga dihitung di sini (nilai dari klien tidak dipercaya).

@@ -50,6 +50,7 @@ class Order extends Model
             'service.category',
             'customer',
             'technician' => fn ($q) => $q->withAvg('reviewsReceived as rating_avg', 'rating')->with('technicianProfile'),
+            'warrantyClaim',
         ])->withCount(['photos', 'review']);
     }
 
@@ -71,6 +72,11 @@ class Order extends Model
     public function photos(): HasMany
     {
         return $this->hasMany(OrderPhoto::class)->orderBy('id');
+    }
+
+    public function warrantyClaim(): HasOne
+    {
+        return $this->hasOne(WarrantyClaim::class);
     }
 
     public function review(): HasOne

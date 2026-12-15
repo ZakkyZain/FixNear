@@ -39,7 +39,6 @@ Route::middleware('throttle:30,1')->group(function () {
     Route::post('register/customer', [AuthController::class, 'registerCustomer']);
     Route::post('register/technician', [AuthController::class, 'registerTechnician']);
     Route::post('login', [AuthController::class, 'login']);
-    Route::post('login/google', [AuthController::class, 'google']);
 });
 
 // ---- Perlu login ----------------------------------------------------------------
@@ -50,7 +49,6 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('me', [ProfileController::class, 'show']);
     Route::put('me', [ProfileController::class, 'update']);
     Route::post('me/photo', [ProfileController::class, 'photo']);
-    Route::delete('me/photo', [ProfileController::class, 'deletePhoto']);
 
     Route::get('technicians/nearby', [TechnicianController::class, 'nearby']);
     Route::get('technicians/{id}', [TechnicianController::class, 'show'])->whereNumber('id');
@@ -92,6 +90,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('orders/{code}/cancel', [OrderController::class, 'cancel'])->where('code', 'FN-[0-9]+');
         Route::post('orders/{code}/reschedule', [OrderController::class, 'reschedule'])->where('code', 'FN-[0-9]+');
         Route::post('orders/{code}/photos', [OrderController::class, 'photos'])->where('code', 'FN-[0-9]+');
+        Route::post('orders/{code}/warranty', [OrderController::class, 'claimWarranty'])->where('code', 'FN-[0-9]+');
         Route::post('orders/{code}/review', [ReviewController::class, 'store'])->where('code', 'FN-[0-9]+');
     });
 
@@ -118,6 +117,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('jobs/{code}/accept', [JobController::class, 'accept'])->where('code', 'FN-[0-9]+');
         Route::post('jobs/{code}/decline', [JobController::class, 'decline'])->where('code', 'FN-[0-9]+');
         Route::post('jobs/{code}/location', [TrackingController::class, 'update'])->where('code', 'FN-[0-9]+');
+        Route::post('jobs/{code}/warranty', [JobController::class, 'warranty'])->where('code', 'FN-[0-9]+');
         Route::post('jobs/{code}/status', [JobController::class, 'status'])->where('code', 'FN-[0-9]+');
     });
 });

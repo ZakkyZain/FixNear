@@ -26,6 +26,23 @@ JobStatus? _jobStatusFromApi(String s) {
   }
 }
 
+/// Klaim garansi dari pelanggan; status: diajukan -> disetujui -> selesai.
+class WarrantyInfo {
+  const WarrantyInfo({required this.status, required this.reason, required this.description, required this.visitLabel});
+
+  factory WarrantyInfo.fromJson(Map<String, dynamic> j) => WarrantyInfo(
+        status: j['status'] as String,
+        reason: j['reason'] as String,
+        description: j['description'] as String,
+        visitLabel: j['visit_label'] as String,
+      );
+
+  final String status;
+  final String reason;
+  final String description;
+  final String visitLabel;
+}
+
 class TechJob {
   TechJob({
     required this.id,
@@ -41,6 +58,7 @@ class TechJob {
     required this.destination,
     this.notes = '',
     this.photosCount = 0,
+    this.warranty,
   });
 
   /// Dari JSON backend (`/jobs`). Pesanan berstatus dibatalkan menghasilkan null.
@@ -64,6 +82,7 @@ class TechJob {
       destination: LatLng((addr['latitude'] as num).toDouble(), (addr['longitude'] as num).toDouble()),
       notes: j['notes'] as String? ?? '',
       photosCount: j['photos_count'] as int? ?? 0,
+      warranty: j['warranty'] == null ? null : WarrantyInfo.fromJson(j['warranty'] as Map<String, dynamic>),
     );
   }
 
@@ -84,6 +103,7 @@ class TechJob {
   final LatLng destination;
   final String notes;
   final int photosCount;
+  final WarrantyInfo? warranty;
 
   String get statusLabel {
     switch (status) {
@@ -214,6 +234,16 @@ class TechJobStore {
         case JobStatus.incoming:
           return;
       }
+    } on ApiException catch (e) {
+      showToast(e.message);
+    }
+    await refresh();
+  }
+
+  /// Proses klaim garansi: status 'disetujui' lalu 'selesai'.
+  static Future<void> setWarranty(String id, String status) async {
+    try {
+      await ApiClient.post('/jobs/$id/warranty', body: {'status': status});
     } on ApiException catch (e) {
       showToast(e.message);
     }

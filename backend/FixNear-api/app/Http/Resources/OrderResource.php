@@ -56,6 +56,7 @@ class OrderResource extends JsonResource
             'cancel_reason' => $this->cancel_reason,
             'warranty_until' => $this->warranty_until?->toDateString(),
             'warranty_claimed' => $this->warranty_claimed,
+            'warranty_status' => $this->warrantyClaim?->status,
             'reviewed' => (int) $this->review_count > 0,
             'photos_count' => (int) $this->photos_count,
             'created_at' => $this->created_at?->format('Y-m-d H:i:s'),
