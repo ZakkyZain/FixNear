@@ -7,6 +7,7 @@ import '../../../auth/presentation/pages/register_technician_page.dart';
 import '../../../address/presentation/pages/saved_addresses_page.dart';
 import '../../../favorite/presentation/pages/favorites_page.dart';
 import '../../../notifications/presentation/pages/notifications_page.dart';
+import '../../../orders/presentation/pages/warranty_list_page.dart';
 import '../../../voucher/presentation/pages/vouchers_page.dart';
 import 'edit_profile_page.dart';
 import 'payment_methods_page.dart';
@@ -75,10 +76,10 @@ class AccountPage extends StatelessWidget {
             _MenuData('Teknisi favorit', Icons.favorite_border_rounded, page: () => const FavoritesPage()),
           ]),
           const SizedBox(height: 20),
-          const _Group(title: 'Bantuan', rows: [
-            _MenuData('Pusat bantuan', Icons.help_outline_rounded),
-            _MenuData('Klaim garansi', Icons.verified_user_outlined),
-            _MenuData('Syarat & ketentuan', Icons.description_outlined),
+          _Group(title: 'Bantuan', rows: [
+            const _MenuData('Pusat bantuan', Icons.help_outline_rounded),
+            _MenuData('Klaim garansi', Icons.verified_user_outlined, page: () => const WarrantyListPage()),
+            const _MenuData('Syarat & ketentuan', Icons.description_outlined),
           ]),
           const SizedBox(height: 20),
           _Group(title: 'Pengaturan', rows: [

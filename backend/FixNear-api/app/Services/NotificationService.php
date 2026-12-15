@@ -72,6 +72,21 @@ class NotificationService
         $this->send($order->technician_id, 'Jadwal diubah', "{$order->service->name} ({$order->code}) dijadwalkan ulang: {$when}.", 'event', 'Pesanan', $order->code);
     }
 
+    public function warrantyClaimed(Order $order): void
+    {
+        $order->loadMissing('service');
+        $this->send($order->technician_id, 'Klaim garansi diajukan', "{$order->service->name} ({$order->code}): pelanggan meminta kunjungan ulang.", 'verified_user', 'Pesanan', $order->code);
+    }
+
+    public function warrantyUpdated(Order $order, string $to): void
+    {
+        $order->loadMissing('service');
+        [$title, $body] = $to === 'disetujui'
+            ? ['Klaim garansi disetujui', "Teknisi akan datang sesuai jadwal kunjungan ulang untuk {$order->service->name}."]
+            : ['Klaim garansi selesai', "Klaim garansi {$order->service->name} ({$order->code}) sudah ditangani."];
+        $this->send($order->customer_id, $title, $body, 'verified_user', 'Pesanan', $order->code);
+    }
+
     public function reviewed(Order $order, int $rating): void
     {
         $order->loadMissing('service');

@@ -203,7 +203,7 @@ class OrderDetailPage extends StatelessWidget {
                         Expanded(
                           child: Text(
                             o.warrantyClaimed
-                                ? 'Klaim garansi sudah diajukan.'
+                                ? '${o.warrantyClaimLabel}.'
                                 : 'Garansi berlaku sampai ${o.warrantyUntil}.',
                             style: AppText.body(13, weight: FontWeight.w600),
                           ),

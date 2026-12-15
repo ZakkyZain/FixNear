@@ -106,6 +106,55 @@ class OrderFlowTest extends ApiTestCase
         $this->assertSame(421, \App\Models\Service::where('slug', 'cuci-ac-split')->value('orders_count'));
     }
 
+    public function test_warranty_claim_rules(): void
+    {
+        $tech = $this->technician();
+        $customer = $this->customer();
+        $this->actingAsApi($customer)->postJson('/api/orders', $this->orderPayload())->assertCreated();
+        $claim = [
+            'reason' => 'Kerusakan yang sama muncul lagi',
+            'description' => 'AC bocor lagi',
+            'visit_at' => now()->addDay()->setTime(9, 0)->format('Y-m-d H:i'),
+        ];
+
+        // Belum selesai: belum bisa klaim.
+        $this->postJson('/api/orders/FN-0001/warranty', $claim)->assertStatus(409);
+
+        $this->actingAsApi($tech)->postJson('/api/jobs/FN-0001/accept')->assertOk();
+        foreach (['on_the_way', 'working', 'done'] as $status) {
+            $this->postJson('/api/jobs/FN-0001/status', ['status' => $status])->assertOk();
+        }
+
+        $this->actingAsApi($customer)->postJson('/api/orders/FN-0001/warranty', $claim)->assertOk()
+            ->assertJsonPath('warranty_claimed', true);
+        $this->postJson('/api/orders/FN-0001/warranty', $claim)->assertStatus(409);   // sekali per pesanan
+
+        // Teknisi diberi tahu, lalu memproses klaim secara berurutan.
+        $this->actingAsApi($tech)->getJson('/api/notifications')->assertJsonFragment(['title' => 'Klaim garansi diajukan']);
+        $this->postJson('/api/jobs/FN-0001/warranty', ['status' => 'selesai'])->assertStatus(409);   // setujui dulu
+        $this->postJson('/api/jobs/FN-0001/warranty', ['status' => 'disetujui'])->assertOk()->assertJsonPath('warranty.status', 'disetujui');
+        $this->postJson('/api/jobs/FN-0001/warranty', ['status' => 'selesai'])->assertOk()->assertJsonPath('warranty.status', 'selesai');
+
+        $this->actingAsApi($customer)->getJson('/api/orders/FN-0001')->assertJsonPath('warranty_status', 'selesai');
+        $this->getJson('/api/notifications')->assertJsonFragment(['title' => 'Klaim garansi selesai']);
+    }
+
+    public function test_warranty_claim_is_refused_after_warranty_ends(): void
+    {
+        $tech = $this->technician();
+        $customer = $this->customer();
+        $this->actingAsApi($customer)->postJson('/api/orders', $this->orderPayload())->assertCreated();
+        $this->actingAsApi($tech)->postJson('/api/jobs/FN-0001/accept')->assertOk();
+        foreach (['on_the_way', 'working', 'done'] as $status) {
+            $this->postJson('/api/jobs/FN-0001/status', ['status' => $status])->assertOk();
+        }
+        \App\Models\Order::where('code', 'FN-0001')->update(['warranty_until' => now()->subDay()->toDateString()]);
+
+        $this->actingAsApi($customer)->postJson('/api/orders/FN-0001/warranty', [
+            'reason' => 'Lainnya', 'description' => 'Rusak lagi', 'visit_at' => now()->addDay()->setTime(9, 0)->format('Y-m-d H:i'),
+        ])->assertStatus(409);
+    }
+
     public function test_decline_hands_job_to_next_technician_then_to_pool(): void
     {
         $first = $this->technician(['latitude' => -7.2757, 'longitude' => 112.7417]);

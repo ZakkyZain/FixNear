@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../../../../core/api/api_client.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/ui/messenger.dart';
 import '../../../../shared/widgets/app_widgets.dart';
 import '../../../../shared/widgets/order_widgets.dart';
+import '../../data/order_api.dart';
 import '../../domain/models/order.dart';
 
 class WarrantyPage extends StatefulWidget {
@@ -22,12 +25,14 @@ class _WarrantyPageState extends State<WarrantyPage> {
     'Ada bagian yang belum dikerjakan',
     'Lainnya',
   ];
-  static const _visits = ['Besok, 09.00', 'Besok, 13.00', 'Lusa, 09.00'];
+  // (label, hari dari sekarang, jam)
+  static const _visits = [('Besok, 09.00', 1, 9), ('Besok, 13.00', 1, 13), ('Lusa, 09.00', 2, 9)];
 
   final _text = TextEditingController();
   List<XFile> _photos = [];
   int _reason = 0;
   int _visit = 0;
+  bool _sending = false;
 
   @override
   void dispose() {
@@ -35,15 +40,37 @@ class _WarrantyPageState extends State<WarrantyPage> {
     super.dispose();
   }
 
-  void _submit(OrderRecord order) {
+  Future<void> _submit(OrderRecord order) async {
+    if (_sending) return;
     if (_text.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Jelaskan masalahnya terlebih dahulu')));
+      showToast('Jelaskan masalahnya terlebih dahulu');
       return;
     }
-    order.warrantyClaimed = true;
-    OrderStore.changed();
-    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Klaim garansi diajukan')));
-    Navigator.of(context).pop();
+    final now = DateTime.now();
+    final (_, days, hour) = _visits[_visit];
+    setState(() => _sending = true);
+    try {
+      await OrderApi.claimWarranty(
+        order.id,
+        reason: _reasons[_reason],
+        description: _text.text.trim(),
+        visitAt: DateTime(now.year, now.month, now.day + days, hour),
+        photos: _photos,
+      );
+      order.warrantyClaimed = true;
+      OrderStore.changed();
+      showToast('Klaim garansi diajukan');
+      if (mounted) Navigator.of(context).pop();
+    } on ApiException catch (e) {
+      showToast(e.message);
+      if (e.message.contains('sudah diajukan')) {
+        order.warrantyClaimed = true;
+        OrderStore.changed();
+        if (mounted) Navigator.of(context).pop();
+      }
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
   }
 
   @override
@@ -51,7 +78,7 @@ class _WarrantyPageState extends State<WarrantyPage> {
     final order = OrderStore.find(widget.orderId);
     if (order == null) return const Scaffold(body: SizedBox.shrink());
     return Scaffold(
-      bottomNavigationBar: FixedBottomBar(child: PrimaryButton(label: 'Ajukan klaim', onPressed: () => _submit(order))),
+      bottomNavigationBar: FixedBottomBar(child: PrimaryButton(label: _sending ? 'Mengirim...' : 'Ajukan klaim', onPressed: () => _submit(order))),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
@@ -107,7 +134,7 @@ class _WarrantyPageState extends State<WarrantyPage> {
               children: [
                 for (var i = 0; i < _visits.length; i++)
                   ChoiceChip(
-                    label: Text(_visits[i]),
+                    label: Text(_visits[i].$1),
                     selected: _visit == i,
                     showCheckmark: false,
                     onSelected: (_) => setState(() => _visit = i),

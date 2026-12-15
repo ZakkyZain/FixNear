@@ -76,6 +76,18 @@ class JobController extends Controller
         return $this->respond($tech, $code);
     }
 
+    /** POST /jobs/{code}/warranty  body: status = disetujui | selesai */
+    public function warranty(Request $request, string $code): JsonResponse
+    {
+        $tech = $request->user();
+        $order = $this->find($tech, $code);
+        abort_unless($order->technician_id === $tech->id, 404, 'Pekerjaan tidak ditemukan');
+        $status = $request->validate(['status' => ['required', 'in:disetujui,selesai']])['status'];
+        $this->jobs->updateWarranty($order, $status);
+
+        return $this->respond($tech, $code);
+    }
+
     /** GET /jobs/earnings */
     public function earnings(Request $request): JsonResponse
     {

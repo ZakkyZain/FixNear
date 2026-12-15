@@ -55,6 +55,14 @@ class JobResource extends JsonResource
             'completed_at' => $this->completed_at?->format('Y-m-d H:i:s'),
             'created_at' => $this->created_at?->format('Y-m-d H:i:s'),
         ];
+        if ($this->warrantyClaim) {
+            $out['warranty'] = [
+                'status' => $this->warrantyClaim->status,
+                'reason' => $this->warrantyClaim->reason,
+                'description' => $this->warrantyClaim->description,
+                'visit_label' => ScheduleLabel::make(false, $this->warrantyClaim->visit_at),
+            ];
+        }
         if ($this->relationLoaded('photos')) {
             $out['photos'] = $this->photos->map->url()->all();
         }

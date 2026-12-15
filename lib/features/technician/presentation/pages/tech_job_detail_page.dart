@@ -108,6 +108,10 @@ class TechJobDetailPage extends StatelessWidget {
                     ],
                   ),
                 ),
+                if (j.warranty != null) ...[
+                  const SizedBox(height: 16),
+                  _WarrantyCard(job: j, warranty: j.warranty!),
+                ],
                 if (j.status != JobStatus.incoming && j.status != JobStatus.done) ...[
                   const SizedBox(height: 16),
                   Row(
@@ -139,6 +143,49 @@ class TechJobDetailPage extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+class _WarrantyCard extends StatelessWidget {
+  const _WarrantyCard({required this.job, required this.warranty});
+
+  final TechJob job;
+  final WarrantyInfo warranty;
+
+  @override
+  Widget build(BuildContext context) {
+    final next = switch (warranty.status) {
+      'diajukan' => ('Setujui klaim', 'disetujui'),
+      'disetujui' => ('Tandai klaim selesai', 'selesai'),
+      _ => null,
+    };
+    final statusText = switch (warranty.status) {
+      'diajukan' => 'Menunggu persetujuan',
+      'disetujui' => 'Disetujui, kunjungan ulang dijadwalkan',
+      _ => 'Selesai',
+    };
+    return AppCard(
+      color: AppColors.tealSoft,
+      borderColor: AppColors.tealSoftLine,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('Klaim garansi', style: AppText.body(13, weight: FontWeight.w700)),
+          const SizedBox(height: 6),
+          Text(warranty.reason, style: AppText.body(13, weight: FontWeight.w600)),
+          const SizedBox(height: 4),
+          Text(warranty.description, style: AppText.body(12, color: AppColors.mute, height: 1.4)),
+          const SizedBox(height: 8),
+          Text('Kunjungan ulang: ${warranty.visitLabel}', style: AppText.body(12, weight: FontWeight.w600)),
+          const SizedBox(height: 4),
+          Text('Status: $statusText', style: AppText.body(12, color: AppColors.tealDark, weight: FontWeight.w700)),
+          if (next != null) ...[
+            const SizedBox(height: 12),
+            PrimaryButton(label: next.$1, onPressed: () => TechJobStore.setWarranty(job.id, next.$2)),
+          ],
+        ],
+      ),
     );
   }
 }
