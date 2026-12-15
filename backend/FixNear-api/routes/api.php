@@ -39,6 +39,7 @@ Route::middleware('throttle:30,1')->group(function () {
     Route::post('register/customer', [AuthController::class, 'registerCustomer']);
     Route::post('register/technician', [AuthController::class, 'registerTechnician']);
     Route::post('login', [AuthController::class, 'login']);
+    Route::post('login/google', [AuthController::class, 'google']);
 });
 
 // ---- Perlu login ----------------------------------------------------------------
@@ -49,6 +50,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('me', [ProfileController::class, 'show']);
     Route::put('me', [ProfileController::class, 'update']);
     Route::post('me/photo', [ProfileController::class, 'photo']);
+    Route::delete('me/photo', [ProfileController::class, 'deletePhoto']);
 
     Route::get('technicians/nearby', [TechnicianController::class, 'nearby']);
     Route::get('technicians/{id}', [TechnicianController::class, 'show'])->whereNumber('id');

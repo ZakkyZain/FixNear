@@ -57,9 +57,11 @@ validasi (422) menambah `"errors": {"kolom": "pesan"}`.
 | GET | `/` | Cek server |
 | POST | `/register/customer`, `/register/technician` | Daftar. Teknisi wajib mengirim profil usaha dan `latitude`/`longitude` |
 | POST | `/login` | `{email, password}` → `{user, token}` (token berlaku 30 hari) |
+| POST | `/login/google` | Login Google (`access_token`), perlu `GOOGLE_CLIENT_IDS` di `.env` |
 | POST | `/logout` 🔒 | Cabut token yang sedang dipakai |
 | GET, PUT | `/me` 🔒 | Profil. PUT: `name`, `whatsapp`, dan untuk teknisi data usaha |
 | POST | `/me/photo` 🔒 | Foto profil (multipart `photo`, JPG/PNG/WebP, maks. 2 MB) |
+| DELETE | `/me/photo` 🔒 | Hapus foto profil |
 | PUT | `/me/online` 🔒 teknisi | `{online: true\|false}` |
 | GET | `/categories` | Kategori per kelompok |
 | GET | `/services?q=&category=&sort=popular&limit=&detail=1` | Daftar layanan (`detail=1` menambah `includes` dan `packages`) |
