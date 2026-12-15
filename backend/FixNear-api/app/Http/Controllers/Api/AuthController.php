@@ -13,6 +13,8 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
 
 class AuthController extends Controller
 {
@@ -56,6 +58,37 @@ class AuthController extends Controller
         if (! Hash::check($request->password, $hash) || ! $user) {
             abort(401, 'Email atau password salah');
         }
+
+        return $this->session($user, 200);
+    }
+
+    /** POST /login/google {access_token}. Email yang belum terdaftar dibuatkan akun pelanggan. */
+    public function google(Request $request): JsonResponse
+    {
+        $token = $request->validate(['access_token' => ['required', 'string', 'max:4096']])['access_token'];
+        $clientIds = array_filter(array_map('trim', explode(',', (string) config('services.google.client_ids'))));
+        if (! $clientIds) {
+            abort(503, 'Login Google belum diatur di server');
+        }
+
+        // aud wajib dicek: token milik aplikasi lain tidak boleh bisa dipakai masuk.
+        $info = Http::get('https://oauth2.googleapis.com/tokeninfo', ['access_token' => $token]);
+        if (! $info->ok() || ! in_array($info->json('aud'), $clientIds, true)) {
+            abort(401, 'Login Google gagal, coba lagi');
+        }
+
+        $google = Http::withToken($token)->get('https://www.googleapis.com/oauth2/v3/userinfo');
+        $email = strtolower((string) $google->json('email'));
+        if (! $google->ok() || $email === '' || ! filter_var($google->json('email_verified'), FILTER_VALIDATE_BOOLEAN)) {
+            abort(401, 'Email Google belum terverifikasi');
+        }
+
+        $user = User::where('email', $email)->first() ?? $this->createUser([
+            'name' => Str::limit($google->json('name') ?: Str::before($email, '@'), 100, ''),
+            'email' => $email,
+            'whatsapp' => '',
+            'password' => Str::random(40),
+        ], User::CUSTOMER);
 
         return $this->session($user, 200);
     }

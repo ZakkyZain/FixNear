@@ -92,10 +92,18 @@ class _LoginPageState extends State<LoginPage> {
 
   Future<void> _submit() async {
     if (!(_form.currentState?.validate() ?? false)) return;
+    await _signIn(() => AuthService.login(_email.text.trim(), _password.text));
+  }
+
+  Future<void> _signIn(Future<AuthUser?> Function() login) async {
     setState(() => _loading = true);
     try {
-      final user = await AuthService.login(_email.text.trim(), _password.text);
+      final user = await login();
       if (!mounted) return;
+      if (user == null) {
+        setState(() => _loading = false);
+        return;
+      }
       Navigator.of(context).pushReplacement(
         MaterialPageRoute(
           builder: (_) => user.isTechnician ? const TechnicianShell() : const MainShell(),
@@ -221,7 +229,7 @@ class _LoginPageState extends State<LoginPage> {
                       ),
                       child: Text('G', style: AppText.body(13, weight: FontWeight.w800)),
                     ),
-                    onPressed: () => _notReady('Login Google belum dihubungkan'),
+                    onPressed: _loading ? null : () => _signIn(AuthService.loginWithGoogle),
                   ),
                   const Spacer(),
                   SafeArea(

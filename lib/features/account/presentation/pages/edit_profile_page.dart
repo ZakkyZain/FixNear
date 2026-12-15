@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:latlong2/latlong.dart';
@@ -14,6 +16,7 @@ import '../../../auth/presentation/pages/account_fields.dart';
 import '../../../tracking/data/location_service.dart';
 import '../../../tracking/domain/models/place.dart';
 import '../../../tracking/presentation/pages/location_picker_page.dart';
+import 'crop_photo_page.dart';
 
 class EditProfilePage extends StatefulWidget {
   const EditProfilePage({super.key});
@@ -151,14 +154,51 @@ class _EditProfilePageState extends State<EditProfilePage> {
   Future<void> _pickPhoto() async {
     final picked = await ImagePicker().pickImage(
       source: ImageSource.gallery,
-      maxWidth: 800,
-      imageQuality: 85,
+      maxWidth: 1600,
+      maxHeight: 1600,
+      imageQuality: 90,
     );
     if (picked == null || !mounted) return;
+    final Uint8List bytes;
+    final int width, height;
+    try {
+      bytes = await picked.readAsBytes();
+      final image = await decodeImageFromList(bytes);
+      width = image.width;
+      height = image.height;
+      image.dispose();
+    } catch (_) {
+      if (mounted) _toast('Foto tidak bisa dibuka, pilih JPG, PNG, atau WebP');
+      return;
+    }
+    if (!mounted) return;
+    final cropped = await Navigator.of(context).push<Uint8List>(
+      MaterialPageRoute(builder: (_) => CropPhotoPage(bytes: bytes, width: width, height: height)),
+    );
+    if (cropped == null || !mounted) return;
+    await _changePhoto(() => AuthService.uploadPhoto(cropped, 'avatar.png'), 'Foto profil diperbarui');
+  }
+
+  Future<void> _deletePhoto() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Hapus foto profil?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Batal')),
+          TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Hapus')),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    await _changePhoto(AuthService.deletePhoto, 'Foto profil dihapus');
+  }
+
+  Future<void> _changePhoto(Future<AuthUser> Function() action, String success) async {
     setState(() => _uploading = true);
     try {
-      await AuthService.uploadPhoto(await picked.readAsBytes(), picked.name);
-      if (mounted) _toast('Foto profil diperbarui');
+      await action();
+      if (mounted) _toast(success);
     } on AuthException catch (e) {
       if (mounted) _toast(e.message);
     } finally {
@@ -229,6 +269,17 @@ class _EditProfilePageState extends State<EditProfilePage> {
                 textStyle: AppText.body(13, weight: FontWeight.w700),
               ),
             ),
+            if (user?.photoUrl != null)
+              TextButton.icon(
+                onPressed: _uploading ? null : _deletePhoto,
+                icon: const Icon(Icons.delete_outline, size: 18),
+                label: const Text('Hapus foto'),
+                style: TextButton.styleFrom(
+                  foregroundColor: Theme.of(context).colorScheme.error,
+                  minimumSize: const Size(44, 44),
+                  textStyle: AppText.body(13, weight: FontWeight.w700),
+                ),
+              ),
           ],
         ),
       ),

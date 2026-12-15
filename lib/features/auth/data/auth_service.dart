@@ -1,7 +1,8 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:flutter/foundation.dart' show ValueNotifier;
+import 'package:google_sign_in/google_sign_in.dart';
+import 'package:flutter/foundation.dart' show ValueNotifier, kIsWeb;
 import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -152,6 +153,26 @@ class AuthService {
     return _startSessionWithProfile(data);
   }
 
+  // Client ID tipe Web. Diisi saat build: --dart-define=GOOGLE_CLIENT_ID=xxx.apps.googleusercontent.com
+  static const _googleClientId = String.fromEnvironment('GOOGLE_CLIENT_ID');
+  // Android mengenali aplikasi dari package + SHA-1, jadi clientId hanya untuk web.
+  static final _google = GoogleSignIn(clientId: kIsWeb ? _googleClientId : null, scopes: const ['email', 'profile']);
+
+  /// Null kalau pengguna menutup jendela pilihan akun.
+  static Future<AuthUser?> loginWithGoogle() async {
+    if (kIsWeb && _googleClientId.isEmpty) throw const AuthException('GOOGLE_CLIENT_ID belum diisi');
+    final String? token;
+    try {
+      final account = await _google.signIn();
+      if (account == null) return null;
+      token = (await account.authentication).accessToken;
+    } catch (e) {
+      throw AuthException('Login Google gagal ($e)');
+    }
+    final data = await _send('POST', '/login/google', body: {'access_token': token});
+    return _startSessionWithProfile(data);
+  }
+
   static Future<AuthUser> registerCustomer({
     required String name,
     required String email,
@@ -203,6 +224,8 @@ class AuthService {
     // Cabut token di server (hasil diabaikan); dipanggil sebelum token lokal dihapus.
     ApiClient.post('/logout').catchError((_) => <String, dynamic>{});
     LiveSync.stop();
+    // Supaya login berikutnya bisa memilih akun Google lain.
+    _google.signOut().then((_) {}, onError: (_) {});
     AuthSession.token = null;
     _saveToken(null);
     AuthSession.technicianNotifier.value = null;
@@ -270,6 +293,11 @@ class AuthService {
   /// Unggah foto profil (JPG/PNG/WebP, maksimal 2 MB).
   static Future<AuthUser> uploadPhoto(Uint8List bytes, String filename) async {
     final data = await _send('POST', '/me/photo', auth: true, photo: bytes, photoName: filename);
+    return _applyMe(data);
+  }
+
+  static Future<AuthUser> deletePhoto() async {
+    final data = await _send('DELETE', '/me/photo', auth: true);
     return _applyMe(data);
   }
 

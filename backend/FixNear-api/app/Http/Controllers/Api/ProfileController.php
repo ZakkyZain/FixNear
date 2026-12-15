@@ -81,6 +81,19 @@ class ProfileController extends Controller
         return new MeResource($user->fresh('technicianProfile'));
     }
 
+    /** DELETE /me/photo. Aman dipanggil walau belum ada foto. */
+    public function deletePhoto(Request $request): MeResource
+    {
+        /** @var User $user */
+        $user = $request->user();
+        $old = $user->photo;
+
+        $user->update(['photo' => null]);
+        Media::delete('avatars', $old);
+
+        return new MeResource($user->fresh('technicianProfile'));
+    }
+
     /** PUT /me/online (teknisi). Teknisi offline tidak menerima job dan tidak dipilih otomatis. */
     public function online(SetOnlineRequest $request): JsonResponse
     {
